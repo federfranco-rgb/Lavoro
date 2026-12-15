@@ -342,6 +342,12 @@ async function api(path,o={}){const t=tok();if(!t)throw new Auth();const r=await
  if(r.status===401){lsS('lavoro_tok',null);throw new Auth()}if(!r.ok){const e=new Error('Drive '+r.status);e.code=r.status;e.body=(await r.text().catch(()=>'')).slice(0,500);throw e}return r}
 async function findFile(){const q=encodeURIComponent("appProperties has { key='app' and value='lavoro' } and trashed=false");
  const j=await(await api('/drive/v3/files?q='+q+'&orderBy=createdTime&pageSize=10&fields=files(id,md5Checksum)')).json();return j.files?.[0]||null}
+// cartella comune a tutte le app: il file dei dati viene spostato li' una volta sola
+async function inCartella(){if(lsG('lavoro_dir'))return;const H={'Content-Type':'application/json'},q=encodeURIComponent("appProperties has { key='mieapp' and value='cartella' } and trashed=false");
+ const f=await findFile();if(!f)return;let d=(await(await api('/drive/v3/files?q='+q+'&orderBy=createdTime&fields=files(id)')).json()).files?.[0]?.id;
+ if(!d)d=(await(await api('/drive/v3/files?fields=id',{method:'POST',headers:H,body:JSON.stringify({name:'Mie APP (non toccare)',mimeType:'application/vnd.google-apps.folder',appProperties:{mieapp:'cartella'}})})).json()).id;
+ const par=(await(await api('/drive/v3/files/'+f.id+'?fields=parents')).json()).parents||[];
+ if(!par.includes(d))await api('/drive/v3/files/'+f.id+'?addParents='+d+(par.length?'&removeParents='+par.join(','):'')+'&fields=id',{method:'PATCH',headers:H,body:'{}'});lsS('lavoro_dir',d)}
 const pack=m=>{const o={app:'LAVORO',v:2,E:{},S:m.settings||null,P:{}};for(const id in m){const v=m[id];if(id==='settings'||!v)continue;(v.k==='pag'?o.P:o.E)[id]=v}return JSON.stringify(o)};
 function unpack(t){const j=JSON.parse(t);if(j?.app!=='LAVORO'||!j.E)throw Error('formato');const m={...j.E,...(j.P||{})};if(j.S)m.settings=j.S;return m}
 async function createFile(m){const b='lavoro'+Date.now(),body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:G_FILE,mimeType:'application/json',appProperties:{app:'lavoro'}})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${pack(m)}\r\n--${b}--`;
@@ -374,7 +380,7 @@ async function sync3(manual){if(syncing)return sched();if(!clientId()||!lsG('lav
     applyMap(cur_);base=out;saveDirty();cache();if(!formOpen())renderAll()}
    lsS('lavoro_md5',md5||null);lastOk=Date.now();lsS('lavoro_ok',String(lastOk));sync3.choice=null;
    if(!lsG('lavoro_mail'))api('/drive/v3/about?fields=user(emailAddress)').then(r=>r.json()).then(j=>{if(j.user?.emailAddress){lsS('lavoro_mail',j.user.emailAddress);paint()}}).catch(()=>{});
-   syncing=false;paint();migSave(migTit());if(Object.keys(dirty).length)sched();return}
+   syncing=false;paint();inCartella().catch(()=>{});migSave(migTit());if(Object.keys(dirty).length)sched();return}
   throw Error('Dati in modifica altrove: riprova')}
  catch(e){syncing=false;if(e instanceof Auth){paint();return sync3(manual)}gErr=e.code===403?(/accessNotConfigured|SERVICE_DISABLED|has not been used/.test(e.body||'')?'API Google Drive non attivata nel progetto':/storageQuota/.test(e.body||'')?'Spazio su Google Drive esaurito':'Drive ha rifiutato l\'accesso'):e instanceof TypeError?'Drive non raggiungibile':e.message;paint();if(navigator.onLine)sched(60000)}}
 function showSetup(){document.querySelector('#tabs [data-v=lis]').click();$('#gcard').scrollIntoView();$('#gcid').focus()}
@@ -843,7 +849,7 @@ $('#gbtn').onclick=()=>{if(!clientId())return showSetup();if(!lsG('lavoro_linked
 $('#gcopy').onclick=async()=>{try{await navigator.clipboard.writeText(redir());$('#gcopy').textContent='Copiato ✓'}catch(e){$('#guri').select()}};
 $('#gcid').value=clientId();
 $('#gsave').onclick=()=>{const v=$('#gcid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v))return $('#gerr').textContent='L\'ID client deve finire con .apps.googleusercontent.com';lsS('lavoro_cid',v);login(false)};
-$('#gout').onclick=()=>{const n=Object.keys(dirty).length;if(!confirm((n?`Ci sono ${n} modifiche non ancora inviate. `:'')+'Scollegare Google Drive da questo dispositivo? I dati restano sia su Drive sia qui.'))return;for(const k of['tok','linked','mail','md5','ok','need'])lsS('lavoro_'+k,null);lastOk=0;gErr='';paint()};
+$('#gout').onclick=()=>{const n=Object.keys(dirty).length;if(!confirm((n?`Ci sono ${n} modifiche non ancora inviate. `:'')+'Scollegare Google Drive da questo dispositivo? I dati restano sia su Drive sia qui.'))return;for(const k of['dir','tok','linked','mail','md5','ok','need'])lsS('lavoro_'+k,null);lastOk=0;gErr='';paint()};
 addEventListener('online',()=>sched(300));addEventListener('offline',paint);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sched(300)});
 setInterval(()=>{if(!document.hidden&&tok())sched(0)},120000);

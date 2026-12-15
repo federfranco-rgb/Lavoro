@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light only">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendario</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{ color-scheme:light;
+  --bg:#f6f2ea; --paper:#fffdf8; --ink:#1f1d1a; --muted:#6f6a62; --line:#e4ddd0;
+  --red:#c0281f; --redbg:#fbecea; --today:#1f1d1a; --accent:#8a6d3b;
+}
+@media (prefers-color-scheme: never-dark){
+  :root{ --bg:#17150f; --paper:#211e17; --ink:#efe9dc; --muted:#a59d8e; --line:#3a352a;
+    --red:#ff6b5e; --redbg:#3a1f1b; --today:#efe9dc; --accent:#d2b27a; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 60px}
+header h1{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:28px;margin:4px 0 14px;letter-spacing:-.5px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px}
+.controls label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+input[type=number]{width:92px}
+button{cursor:pointer;background:var(--paper)}
+button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}
+.nav{display:flex;gap:6px;margin-left:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:9px 12px;background:var(--paper)}
+.seg button.on{background:var(--ink);color:var(--paper)}
+.months{display:grid;gap:18px;margin-top:18px}
+.months.year{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.month{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 12px 12px}
+.month h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:22px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+.month h2 small{font-family:Inter;font-size:13px;color:var(--muted);font-weight:500}
+.grid{display:grid;grid-template-columns:20px repeat(7,1fr);gap:3px}
+.wn{font-size:10px;color:var(--muted);display:flex;align-items:center;justify-content:center;font-weight:600}
+.dow.wn{font-size:8.5px;letter-spacing:0}
+.year .grid{grid-template-columns:15px repeat(7,1fr)}
+.year .wn{font-size:8.5px}
+.wl{font-size:12px;color:var(--muted);font-weight:400;text-transform:none}
+.dow{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;padding:4px 0;font-weight:600}
+.dow.r{color:var(--red)}
+.cell{min-height:62px;border-radius:9px;padding:5px 5px 4px;position:relative;display:flex;flex-direction:column;background:var(--bg)}
+.cell.empty{background:transparent}
+.cell .n{font-family:Fraunces,Georgia,serif;font-size:20px;font-weight:600;line-height:1}
+.cell .d{font-size:10px;color:var(--muted);text-transform:lowercase;margin-top:1px}
+.cell.r .n,.cell.r .d{color:var(--red)}
+.cell.hol{background:var(--redbg)}
+.cell .h{font-size:9px;line-height:1.15;color:var(--red);margin-top:auto;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cell .m{position:absolute;top:4px;right:4px;font-size:14px;line-height:1}
+.cell.today{outline:2px solid var(--today);outline-offset:-2px}
+.year .cell{min-height:44px;padding:3px 3px}
+.year .cell .n{font-size:15px}
+.year .cell .d{font-size:8.5px}
+.year .cell .h{display:none}
+.year .cell .m{font-size:11px;top:2px;right:2px}
+/* lista */
+.list{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .n{font-family:Fraunces,Georgia,serif;font-size:24px;font-weight:600;text-align:right}
+.row .dn{font-weight:500;text-transform:capitalize}
+.row .h{font-size:12px;color:var(--red)}
+.row .m{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
+.row.r .n,.row.r .dn{color:var(--red)}
+.row.hol{background:var(--redbg);border-radius:8px}
+.row.today{box-shadow:inset 3px 0 0 var(--today)}
+.row.wk{border-top:2px solid var(--line)}
+.legend{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 16px;font-size:12px;color:var(--muted)}
+.phases{margin-top:10px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+details{margin-top:14px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+.pat{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:flex-end}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+/* biodinamico */
+:root{ --frutto:#f5c4bc; --radice:#d4b08a; --fiore:#f4eaa6; --foglia:#cfe6c4;
+       --frutto-i:#c62828; --radice-i:#7b4a1e; --fiore-i:#9a8410; --foglia-i:#3f7a32; }
+@media (prefers-color-scheme: never-dark){
+  :root{ --frutto:#5c2220; --radice:#5a3a20; --fiore:#4d4718; --foglia:#25402a;
+         --frutto-i:#ff6f61; --radice-i:#b8824e; --fiore-i:#e8d45a; --foglia-i:#8fd07d; }
+}
+.bio .cell.e-frutto{background:var(--frutto)} .bio .cell.e-radice{background:var(--radice)}
+.bio .cell.e-fiore{background:var(--fiore)} .bio .cell.e-foglia{background:var(--foglia)}
+.bio .cell.hol{box-shadow:inset 0 0 0 2px var(--red)}
+.bio .cell.r .n{background:var(--red);color:#fff;border-radius:999px;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;padding:0 4px;font-size:17px;align-self:flex-start}
+.bio .cell.r .d{color:var(--ink);font-weight:600}
+.bio.year .cell.r .n{min-width:20px;height:20px;font-size:13px;padding:0 3px}
+@media (prefers-color-scheme: never-dark){ .bio .cell.r .n{color:#1a0d0b} }
+.cell .b{display:none;font-size:10px;margin-top:auto;padding-top:2px;white-space:nowrap}
+.bio .cell .b{display:block}
+.bio .cell .h{margin-top:2px}
+.bio .cell .h + .b{margin-top:0}
+.year .cell .b{font-size:8px}
+.sf{font-size:9px;color:var(--muted)}
+.row .bioinfo{display:none;font-size:12px;margin-top:2px}
+.bio .row .bioinfo{display:block}
+.bio .row{border-left:16px solid transparent;padding-left:10px;border-radius:4px 0 0 4px}
+.bio .row.e-frutto{border-left-color:var(--frutto-i)} .bio .row.e-radice{border-left-color:var(--radice-i)}
+.bio .row.e-fiore{border-left-color:var(--fiore-i)} .bio .row.e-foglia{border-left-color:var(--foglia-i)}
+.t-frutto{color:var(--frutto-i);font-weight:600} .t-radice{color:var(--radice-i);font-weight:600}
+.t-fiore{color:var(--fiore-i);font-weight:600} .t-foglia{color:var(--foglia-i);font-weight:600}
+.biolegend{display:none;margin-top:10px;gap:8px;flex-wrap:wrap}
+.bio ~ .biolegend, .biolegend.on{display:flex}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 9px;border-radius:999px;border:1px solid var(--line)}
+.chip i{width:12px;height:12px;border-radius:3px;display:inline-block}
+#biobtn.on{background:var(--foglia-i);color:#fff;border-color:var(--foglia-i)}
+.cell,.row{cursor:pointer}
+.cell .nt{font-size:9.5px;line-height:1.2;color:var(--ink);margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-style:italic;word-break:break-word}
+.year .cell .nt{display:none}
+.cell .nd{display:none}
+.year .cell .nd{display:block;position:absolute;bottom:2px;right:3px;font-size:9px}
+.row .nt{font-size:13px;font-style:italic;margin-top:3px;white-space:pre-wrap;word-break:break-word}
+.guida{display:none}
+.guida.on{display:block}
+.guida .g{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.guida h4{margin:0 0 4px;font-size:15px}
+.guida p{margin:0;font-size:14px;line-height:1.45}
+.guida .gm{margin-bottom:6px;padding:8px 10px;background:var(--bg);border-radius:10px}
+.guida .gm:empty{display:none}
+#gm-orto .oe{margin:4px 0 6px;padding:8px 10px;background:var(--bg);border-radius:10px;font-size:14px;line-height:1.45}
+#gm-orto .oe div{margin-top:2px}
+.row .orto{font-size:12.5px;margin-top:3px;color:var(--foglia-i)}
+.sheet .orto{font-size:13px;margin:-4px 0 10px;color:var(--foglia-i);line-height:1.4}
+.guida .gm:not(:empty) + .gg{font-size:12.5px;color:var(--muted)}
+.ris{display:none;margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:6px 12px}
+.ris.on{display:block}
+.ris .rt{font-size:12px;color:var(--muted);padding:6px 0}
+.ris .ri{padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.ris .ri .dt{font-weight:600;font-size:14px;text-transform:capitalize}
+.ris .ri .tx{font-size:13px;color:var(--muted);margin-top:2px;white-space:pre-wrap;word-break:break-word}
+.ris mark{background:var(--fiore);color:var(--ink);border-radius:3px;padding:0 1px}
+.navbot{display:flex;justify-content:space-between;gap:12px;grid-column:1/-1}
+.navbot button{flex:1;padding:14px 12px;font-size:16px;font-weight:600;border-radius:14px}
+.navbot button:last-child{text-align:right}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.on{display:flex}
+.sheet{background:var(--paper);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+@media (min-width:600px){.modal{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{font-family:Fraunces,Georgia,serif;margin:0 0 4px;font-size:21px;text-transform:capitalize}
+.sheet .sub{font-size:12px;color:var(--muted);margin-bottom:10px}
+.sheet textarea{width:100%;min-height:130px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;resize:vertical}
+.sheet .btns{display:flex;gap:8px;margin-top:10px}
+.sheet .btns .sp{flex:1}
+.sheet .err{color:var(--red);font-size:12px;margin-top:6px;min-height:1em}
+@media (max-width:520px){
+  .cell{min-height:54px;padding:4px 3px}
+  .cell .n{font-size:17px}
+  .cell .h{font-size:8px}
+  .nav{margin-left:0}
+}
+</style>
+<style>
+#gbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px max(12px,2vw);background:#1f1d1a;color:#f6f2ea;font:600 14px/1.3 system-ui,sans-serif}
+#gbar span{flex:1;min-width:0}#gbar button,.gd button,.gd .gl{font:inherit;font-weight:700;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #b9ad99;background:#fff;color:#1f1d1a;cursor:pointer}#gbar button{min-height:36px;border:0}#gbar button[hidden],.gd [hidden]{display:none!important}
+.gd{width:min(640px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:16px;padding:20px;background:#fff;color:#1f1d1a;font:16px/1.5 system-ui,sans-serif}.gd::backdrop{background:rgba(20,8,14,.6)}.gd h2{margin:0 0 8px;font-size:24px}.gd h3{margin:20px 0 6px;font-size:18px}.gd p{margin:6px 0}.gd ol{padding-left:1.3em}.gd li{margin:10px 0}.gd a{color:#8a5a12;font-weight:700}
+.gd input:not([type=file]){width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:8px 10px;border:1px solid #b9ad99;border-radius:10px;background:#fff;color:#1f1d1a;margin:4px 0}.gd .p{background:#8a6d3b;border-color:#8a6d3b;color:#fff}.gd .r{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.gd .gl{display:inline-flex;align-items:center}.gerr{color:#b3261e;font-weight:700}
+</style>
+<script>
+const APP={key:'calendario',name:'Calendario',clientId:'',altriCid:()=>{try{return localStorage.getItem('lavoro_cid')||localStorage.getItem('uvaevino_cid')||''}catch(e){return''}},
+formOpen:()=>!!document.querySelector('#modal.on'),
+descr:(p,v)=>p.endsWith('/impostazioni')?'Impostazioni del calendario':'Nota del '+p.split('/').pop().split('-').reverse().join('/')+(v?.testo?': '+v.testo.slice(0,200):'')};
+// ===== PONTE GOOGLE DRIVE =====
+// Fornisce alle app le stesse funzioni che avevano in Claude (dati, allegati, download) salvando tutto nel Google Drive dell'utente.
+(()=>{
+const K=APP.key,$=id=>document.getElementById(id);
+const G_AUTH='https://accounts.google.com/o/oauth2/v2/auth',G_API='https://www.googleapis.com',G_SCOPE='https://www.googleapis.com/auth/drive.file';
+const get=k=>{try{return localStorage.getItem(K+'_'+k)}catch(e){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(K+'_'+k):localStorage.setItem(K+'_'+k,v);return true}catch(e){return false}};
+const jp=(t,d)=>{try{return JSON.parse(t)??d}catch(e){return d}},clone=v=>v==null?null:JSON.parse(JSON.stringify(v));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
+const redir=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const clientId=()=>APP.clientId||get('cid')||'';
+let M=jp(get('dati'),{}),dirty=jp(get('dirty'),{}),seqN=Math.max(0,...Object.values(dirty).map(x=>x.n||0)),base={},syncing=false,gErr='',lastOk=+(get('ok')||0),storeBad=false;
+const rebase=()=>{base={};for(const p in M)if(!dirty[p])base[p]=clone(M[p]);for(const p in dirty)base[p]=dirty[p].b};rebase();
+const persist=()=>{storeBad=!(put('dati',JSON.stringify(M))&put('dirty',JSON.stringify(dirty)))};
+// ---- allegati: copia locale in IndexedDB, originale su Drive ----
+let idbP=null;const idb=()=>idbP||(idbP=new Promise((ok,ko)=>{const r=indexedDB.open(K+'_allegati',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>{idbP=null;ko(r.error)}}));
+const idbDo=async(mode,f)=>{const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('f',mode),q=f(t.objectStore('f'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ko(t.error)})};
+let pend=new Set();
+const attPut=async(id,buf,type,name,up)=>{await idbDo('readwrite',s=>s.put({id,buf,type,name,up}));if(up)pend.add(id)};
+const attGet=id=>idbDo('readonly',s=>s.get(id));
+idbDo('readonly',s=>s.getAll()).then(a=>{a.filter(x=>x.up).forEach(x=>pend.add(x.id));paint();if(pend.size)sched()}).catch(()=>{});
+// ---- archivio compatibile con quello usato dalle app ----
+const subs=new Set();
+const snapDoc=p=>({id:p.split('/').pop(),exists:M[p]!=null,data:()=>clone(M[p])});
+const inCol=c=>Object.keys(M).filter(p=>p.startsWith(c+'/')&&!p.slice(c.length+1).includes('/')).sort();
+const fire=s=>{try{if(s.doc)s.f(Object.assign(snapDoc(s.p),{metadata:{fromCache:false}}));else{const docs=inCol(s.p).map(snapDoc);s.f({docs,empty:!docs.length,size:docs.length,metadata:{fromCache:false}})}}catch(e){console.error(e)}};
+const emit=ch=>setTimeout(()=>{for(const s of subs)if(!ch||ch.some(p=>s.doc?p===s.p:p.startsWith(s.p+'/')))fire(s)},0);
+const sub=s=>{subs.add(s);setTimeout(()=>subs.has(s)&&fire(s),0);return()=>subs.delete(s)};
+function write(p,v){const o=M[p]??null;if(stab(o)===stab(v))return;if(v==null)delete M[p];else M[p]=clone(v);dirty[p]={n:++seqN,b:clone(base[p]??null)};persist();emit([p]);paint();sched();if(storeBad)throw Object.assign(Error('memoria del dispositivo piena'),{code:'memoria-piena'})}
+const doc=p=>({id:p.split('/').pop(),set:async v=>write(p,v),delete:async()=>write(p,null),get:async()=>snapDoc(p),onSnapshot:f=>sub({doc:true,p,f})});
+const db={doc,collection:c=>({doc:id=>doc(c+'/'+id),onSnapshot:f=>sub({p:c,f}),get:async()=>({docs:inCol(c).map(snapDoc)})})};
+const assets={upload:async f=>{const id='a'+Date.now().toString(36)+[...crypto.getRandomValues(new Uint8Array(6))].map(x=>x.toString(16).padStart(2,'0')).join('');await attPut(id,await f.arrayBuffer(),f.type||'application/octet-stream',f.name,1);paint();sched();return{id,contentType:f.type}}};
+async function blob(id){let a=await attGet(id).catch(()=>null);if(!a){const j=await(await api('/drive/v3/files?q='+encodeURIComponent(`appProperties has { key='${K}att' and value='${id.replace(/[^\w-]/g,'')}' } and trashed=false`)+'&fields=files(id,name,mimeType)')).json(),f=j.files?.[0];if(!f)throw Error('Allegato non trovato su Drive');
+  a={type:f.mimeType,name:f.name,buf:await(await api('/drive/v3/files/'+f.id+'?alt=media')).arrayBuffer()};attPut(id,a.buf,a.type,a.name,0).catch(()=>{})}return new Blob([a.buf],{type:a.type})}
+const MIME={pdf:'application/pdf',csv:'text/csv',json:'application/json',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+const downloads={save:({filename,data})=>new Promise((ok,ko)=>{const type=MIME[filename.split('.').pop().toLowerCase()]||data.type||'application/octet-stream',b=new Blob([data],{type}),file=new File([b],filename,{type});
+ const down=()=>{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);ok()};
+ if(!matchMedia('(pointer:coarse)').matches||!navigator.canShare?.({files:[file]}))return down();
+ const d=$('gfile');if(d._no)d._no();$('gfileN').textContent=filename;const end=()=>{d._no=null;d.close()};d._no=()=>{end();ko({code:'declined'})};d.oncancel=e=>{e.preventDefault();d._no?.()};
+ $('gfileX').onclick=()=>d._no();$('gfileS').onclick=()=>navigator.share({files:[file]}).then(()=>{end();ok()},e=>{if(e.name!=='AbortError'){end();down()}});d.showModal()})};
+window.claude={use:async n=>({db,assets,downloads,user:{id:async()=>'me'}}[n]||null)};
+window.Ponte={blob};
+// ---- accesso Google ----
+const tok=()=>{const t=jp(get('tok'),null);return t&&t.exp>Date.now()+60000?t.t:null};
+const formOpen=()=>!!document.querySelector('dialog[open]')||APP.formOpen();
+function login(silent){const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem(K+'_hash',location.hash)}catch(e){}
+ const q=new URLSearchParams({client_id:id,redirect_uri:redir(),response_type:'token',scope:G_SCOPE,state:st,include_granted_scopes:'true'});if(silent)q.set('prompt','none');const m=get('mail');if(m)q.set('login_hint',m);location.assign(G_AUTH+'?'+q)}
+(()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.has('state'))return;const ok=h.get('state')===get('state');put('state',null);let hs='';try{hs=sessionStorage.getItem(K+'_hash')||''}catch(e){}history.replaceState(null,'',location.pathname+location.search+hs);
+ if(!ok){gErr='Accesso non valido: riprova';return}
+ if(h.get('access_token')){if(!(h.get('scope')||G_SCOPE).split(' ').includes(G_SCOPE)){gErr="Autorizza l'accesso ai file dell'app";return}put('tok',JSON.stringify({t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000}));put('linked','1');put('need',null)}
+ else{put('need','1');gErr=h.get('error')==='access_denied'?'Accesso annullato':'Accesso Google scaduto'}})();
+class Auth extends Error{}
+async function api(path,o={}){const t=tok();if(!t)throw new Auth('Accesso Google scaduto');const r=await fetch(G_API+path,{...o,cache:'no-store',headers:{...(o.headers||{}),Authorization:'Bearer '+t}});
+ if(r.status===401){put('tok',null);throw new Auth('Accesso Google scaduto')}if(!r.ok){const e=new Error('Drive '+r.status);e.code=r.status;e.body=(await r.text().catch(()=>'')).slice(0,500);throw e}return r}
+const find=async(k,v)=>(await(await api('/drive/v3/files?q='+encodeURIComponent(`appProperties has { key='${k}' and value='${v}' } and trashed=false`)+'&orderBy=createdTime&pageSize=10&fields=files(id,md5Checksum)')).json()).files?.[0]||null;
+async function create(meta,type,data){const b='ponte'+Date.now();return(await api('/upload/drive/v3/files?uploadType=multipart&fields=id,md5Checksum',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`,data,`\r\n--${b}--`])})).json()}
+async function mkdir(k,v,name,parent){const f=await find(k,v);if(f)return f.id;return(await(await api('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',appProperties:{[k]:v},...(parent?{parents:[parent]}:{})})})).json()).id}
+const folder=()=>mkdir('mieapp','cartella','Mie APP (non toccare)'),attFolder=async()=>mkdir(K,'allegati',APP.name+' allegati',await folder());
+const pack=m=>JSON.stringify({app:K,v:1,dati:m});
+const unpack=t=>{const j=JSON.parse(t);if(j?.app!==K||!j.dati)throw 0;return j.dati};
+// ---- unione a tre vie: prima/qui/altro dispositivo ----
+const ids=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&x.id);
+function merge(b,m,r,c,k){if(stab(m)===stab(r)||stab(r)===stab(b))return clone(m);if(stab(m)===stab(b))return clone(r);
+ if(k==='mod')return Math.max(m||0,r||0);
+ if(Array.isArray(m)&&Array.isArray(r)){const B=Array.isArray(b)?b:[];
+  if(ids(m)&&ids(r)&&ids(B)){const by=(a,i)=>a.find(x=>x.id===i)??null,o=[];for(const i of new Set([...r,...m].map(x=>x.id))){const v=merge(by(B,i),by(m,i),by(r,i),c);if(v)o.push(v)}return o}
+  if([...m,...r,...B].every(x=>typeof x!=='object')||k==='listino'||k==='prodotti'){const S=a=>new Set(a.map(stab)),sb=S(B),sm=S(m),sr=S(r);return[...r.filter(x=>sm.has(stab(x))||!sb.has(stab(x))),...m.filter(x=>!sr.has(stab(x))&&!sb.has(stab(x)))]}}
+ else if(m&&r&&typeof m==='object'&&typeof r==='object'&&!Array.isArray(m)&&!Array.isArray(r)){const o={};for(const q of new Set([...Object.keys(m),...Object.keys(r)])){const v=merge(b?.[q],m[q],r[q],c,q);if(v!=null)o[q]=v}return o}
+ c.n++;return clone(c.loro?r:m)}
+const att2=a=>new Uint8Array(a);
+let schT=0;const sched=(ms=900)=>{clearTimeout(schT);schT=setTimeout(()=>sync(),ms)};
+async function sync(manual){if(syncing)return sched();if(!clientId()||!get('linked'))return paint();if(formOpen())return sched(1500);if(!navigator.onLine)return paint();
+ if(!tok()){if(manual)return login(false);if(get('need')||Date.now()-(+get('try')||0)<60000){gErr=gErr||'Accesso Google scaduto';return paint()}return login(true)}
+ syncing=true;gErr='';paint();
+ try{let dir=null;
+  for(const id of[...pend]){const a=await attGet(id);if(!a){pend.delete(id);continue}if(!await find(K+'att',id)){dir=dir||await attFolder();await create({name:a.name||id,parents:[dir],appProperties:{[K+'att']:id}},a.type,att2(a.buf))}await attPut(id,a.buf,a.type,a.name,0);pend.delete(id);paint()}
+  for(let go=0;go<4;go++){const f=await find(K,'dati'),sent={};for(const p in dirty)sent[p]=dirty[p].n;const ch=sync.ch||(sync.ch={});let out=null,md5;
+   if(!f){out=clone(M);md5=(await create({name:APP.name+' dati (non cancellare).json',parents:[await folder()],appProperties:{[K]:'dati'}},'application/json',pack(out))).md5Checksum}
+   else if(!Object.keys(sent).length&&f.md5Checksum===get('md5'))md5=f.md5Checksum;
+   else{const t=await(await api('/drive/v3/files/'+f.id+'?alt=media')).text();let rem;try{rem=unpack(t)}catch(e){throw Error("File su Drive non leggibile: non l'ho modificato")}
+    out=clone(rem);for(const p in sent){const b=dirty[p].b,m=M[p]??null,r=rem[p]??null,c={n:0};let v=merge(b,m,r,c);
+     if(c.n){const ck=p+stab(m)+stab(r);if(ch[ck]==null)ch[ck]=confirm('Questa voce è stata modificata in modo diverso anche da un altro dispositivo:\n\n'+APP.descr(p,m||r)+(m?'':'\n(eliminata qui)')+(r?'':"\n(eliminata sull'altro dispositivo)")+"\n\nOK = tieni le modifiche fatte QUI\nAnnulla = tieni quelle dell'ALTRO dispositivo");if(!ch[ck])v=merge(b,m,r,{n:0,loro:true})}
+     if(v)out[p]=v;else delete out[p]}
+    if(stab(out)!==stab(rem)){const now=await(await api('/drive/v3/files/'+f.id+'?fields=md5Checksum,trashed')).json();if(now.trashed||now.md5Checksum!==f.md5Checksum)continue;
+     md5=(await(await api('/upload/drive/v3/files/'+f.id+'?uploadType=media&fields=md5Checksum',{method:'PATCH',headers:{'Content-Type':'application/json'},body:pack(out)})).json()).md5Checksum}else md5=f.md5Checksum}
+   if(out){const cur=clone(out);for(const p in sent)if(dirty[p]?.n===sent[p])delete dirty[p];for(const p in dirty){if(M[p])cur[p]=clone(M[p]);else delete cur[p];dirty[p].b=clone(out[p]??null)}
+    const chg=[...new Set([...Object.keys(M),...Object.keys(cur)])].filter(p=>stab(M[p])!==stab(cur[p]));M=cur;base=out;persist();if(chg.length)emit(chg)}
+   put('md5',md5||null);lastOk=Date.now();put('ok',String(lastOk));sync.ch=null;
+   if(!get('mail'))api('/drive/v3/about?fields=user(emailAddress)').then(r=>r.json()).then(j=>{if(j.user?.emailAddress){put('mail',j.user.emailAddress);paint()}}).catch(()=>{});
+   syncing=false;paint();if(Object.keys(dirty).length||pend.size)sched();return}
+  throw Error('Dati in modifica altrove: riprova')}
+ catch(e){syncing=false;if(e instanceof Auth)return sync(manual);gErr=e.code===403?(/accessNotConfigured|SERVICE_DISABLED|has not been used/.test(e.body||'')?'API Google Drive non attivata nel progetto':/storageQuota/.test(e.body||'')?'Spazio su Google Drive esaurito':"Drive ha rifiutato l'accesso"):e instanceof TypeError?'Drive non raggiungibile':e.message;paint();if(navigator.onLine)sched(60000)}}
+// ---- copia di sicurezza completa (dati e allegati) ----
+const b64=buf=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=ko;r.readAsDataURL(new Blob([buf]))});
+const attIds=()=>{const o={};const w=v=>{if(Array.isArray(v))v.forEach(w);else if(v&&typeof v==='object'){if(Array.isArray(v.att))v.att.forEach(a=>a?.id&&(o[a.id]=a));Object.values(v).forEach(w)}};w(M);return o};
+async function esporta(){const m=t=>$('gmsg').textContent=t;m('Preparo il backup…');const A={},no=[];for(const[id,a]of Object.entries(attIds())){try{const b=await blob(id);A[id]={name:a.name,type:a.type||b.type,b64:await b64(b)}}catch(e){no.push(a.name||id)}}
+ const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ if($('gdlg').open)$('gdlg').close();try{await downloads.save({filename:`${APP.name} backup ${day}.json`,data:JSON.stringify({app:K,v:1,dati:M,allegati:A})});m(no.length?'⚠ Backup salvato, ma senza questi allegati: '+no.join(', '):'Backup completo pronto.')}catch(e){m('Backup annullato.')}if(!$('gdlg').open)$('gdlg').showModal()}
+async function importa(f){const m=t=>$('gmsg').textContent=t;let j;try{j=JSON.parse(await f.text());if(j.app!==K||!j.dati)throw 0}catch(e){return m('Questo file non è un backup di '+APP.name+'.')}
+ const n=Object.keys(j.dati).length,c=Object.keys(M).length,A=Object.entries(j.allegati||{});if(c&&!confirm(`Nell'app ci sono già ${c} schede. Vuoi SOSTITUIRLE tutte con le ${n} del backup?`))return m('Importazione annullata.');
+ m('Importo…');try{for(const[id,a]of A){const s=atob(a.b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);await attPut(id,u.buffer,a.type,a.name,1)}
+  for(const p of Object.keys(M))if(!j.dati[p])write(p,null);for(const p in j.dati)write(p,j.dati[p]);m(`Importate ${n} schede e ${A.length} allegati.`+(get('linked')?' Chiudi questa finestra per inviarli a Drive.':''))}catch(e){m('Importazione non completata: '+(e.message||e))}paint()}
+// ---- interfaccia ----
+function setup(){$('gcid').value=clientId()||APP.altriCid();paint();if(!$('gdlg').open)$('gdlg').showModal()}
+function paint(){if(!$('gst'))return;const n=Object.keys(dirty).length+pend.size,l=get('linked');let t,b='';
+ if(storeBad)t='⚠ Memoria piena: esporta subito un backup';else if(!clientId()||!l)t=l?'Manca l\'ID client':'Dati solo su questo dispositivo',b='Collega Google Drive';
+ else if(syncing)t='Sincronizzazione…';else if(gErr)t='⚠ '+gErr+(n?` · ${n} da inviare`:''),b=tok()?'Riprova':'Accedi con Google';
+ else if(!navigator.onLine)t='Senza connessione'+(n?` · ${n} da inviare`:'');else if(n)t=n+' modifiche da inviare…',b='Invia ora';else t=lastOk?'✓ Su Drive alle '+new Date(lastOk).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'Collegamento…',b='Aggiorna';
+ $('gst').textContent=t;$('gbtn').textContent=b;$('gbtn').hidden=!b;$('ginfo').textContent=(l&&get('mail')?'Collegato come '+get('mail')+'. ':'')+t;$('gset').hidden=!!l&&!!clientId();$('gout').hidden=!l;$('guri').value=redir()}
+document.addEventListener('DOMContentLoaded',()=>{
+ $('gbtn').onclick=()=>clientId()&&get('linked')?sync(true):setup();$('gopt').onclick=setup;$('gclose').onclick=()=>{$('gdlg').close();sched(200)};
+ $('gcopy').onclick=async()=>{try{await navigator.clipboard.writeText(redir());$('gcopy').textContent='Copiato ✓'}catch(e){$('guri').select()}};
+ $('gsave').onclick=()=>{const v=$('gcid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v))return $('gerr').textContent="L'ID client deve finire con .apps.googleusercontent.com";put('cid',v);login(false)};
+ $('gout').onclick=()=>{const n=Object.keys(dirty).length+pend.size;if(!confirm((n?`Ci sono ${n} modifiche non ancora inviate. `:'')+'Scollegare Google Drive da questo dispositivo? I dati restano sia su Drive sia qui.'))return;for(const k of['tok','linked','mail','md5','ok','need'])put(k,null);lastOk=0;gErr='';paint()};
+ $('gexp').onclick=esporta;$('gimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await importa(f)};paint();sync()});
+addEventListener('online',()=>sched(300));addEventListener('offline',paint);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sched(300)});setInterval(()=>{if(!document.hidden&&tok())sched(0)},120000);
+addEventListener('storage',e=>{if(e.key!==K+'_dati'&&e.key!==K+'_dirty')return;const o=M;M=jp(get('dati'),{});dirty=jp(get('dirty'),{});seqN=Math.max(seqN,...Object.values(dirty).map(x=>x.n||0));rebase();if(stab(o)!==stab(M))emit();paint()});
+navigator.storage?.persist?.().catch(()=>{});
+})();
+</script>
+</head>
+<body>
+<div id="gbar"><span id="gst">Collegamento…</span><button id="gbtn" hidden></button><button id="gopt" aria-label="Google Drive e backup">⚙</button></div>
+<dialog id="gdlg" class="gd"><h2>Google Drive e backup</h2><p id="ginfo"></p>
+<div id="gset"><ol><li>Apri <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Client</a> nel progetto Google già creato per LAVORO e clicca su <b>Client web 1</b>.</li>
+<li>In <b>URI di reindirizzamento autorizzati</b> premi <b>Aggiungi URI</b>, incolla questo indirizzo e salva. Lascia anche quello di LAVORO.<input id="guri" readonly aria-label="Indirizzo da copiare"><button type="button" id="gcopy">Copia indirizzo</button></li>
+<li>Controlla o incolla qui lo stesso <b>ID client</b> usato per LAVORO.<input id="gcid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="esempio: 1234-abcd.apps.googleusercontent.com" aria-label="ID client"></li></ol>
+<button type="button" class="p" id="gsave">Salva e accedi con Google</button><p class="gerr" id="gerr"></p></div>
+<h3>Backup completo</h3><p>Contiene tutte le note e le impostazioni.</p><div class="r"><button type="button" id="gexp">Esporta backup</button><label class="gl">Importa backup<input type="file" id="gimp" accept=".json,application/json" hidden></label></div><p id="gmsg" role="status"></p>
+<div class="r"><button type="button" id="gout">Scollega questo dispositivo</button><button type="button" class="p" id="gclose">Chiudi</button></div></dialog>
+<dialog id="gfile" class="gd"><h2>File pronto</h2><p id="gfileN"></p><div class="r"><button type="button" id="gfileX">Annulla</button><button type="button" class="p" id="gfileS">Apri o salva</button></div></dialog>
+<div class="wrap">
+<header><h1>Calendario</h1></header>
+
+<form class="controls" id="f">
+  <label>Anno<input type="number" id="anno" min="1600" max="2400" required></label>
+  <label>Mese<select id="mese">
+    <option value="0">Tutto l'anno</option>
+  </select></label>
+  <button class="primary" type="submit">Mostra</button>
+  <div class="seg" id="vista">
+    <button type="button" data-v="griglia" class="on">Griglia</button>
+    <button type="button" data-v="lista">Lista</button>
+  </div>
+  <button type="button" id="biobtn">🌱 Biodinamico</button>
+  <button type="button" id="stampa">🖨 Stampa A4</button>
+  <div class="nav">
+    <button type="button" id="prev" aria-label="Precedente">‹</button>
+    <button type="button" id="oggi">Oggi</button>
+    <input type="search" id="cerca" placeholder="🔍 Cerca nelle note" autocomplete="off" style="width:170px">
+    <button type="button" id="next" aria-label="Successivo">›</button>
+  </div>
+</form>
+
+<div id="risultati" class="ris"></div>
+<div id="out" class="months"></div>
+
+<div class="legend">
+  <span>🌑 Luna nuova</span><span>🌓 Primo quarto</span><span>🌕 Luna piena</span><span>🌗 Ultimo quarto</span>
+  <span style="color:var(--red)">■ Sabati, domeniche e festivi</span>
+</div>
+<div class="biolegend" id="biolegend">
+  <span class="chip"><i style="background:var(--frutto-i)"></i>🍎 Frutto/Seme</span>
+  <span class="chip"><i style="background:var(--radice-i)"></i>🥕 Radice</span>
+  <span class="chip"><i style="background:var(--fiore-i)"></i>🌸 Fiore</span>
+  <span class="chip"><i style="background:var(--foglia-i)"></i>🌿 Foglia</span>
+  <span class="chip">↑ Luna ascendente · ↓ discendente</span>
+  <span class="chip">⚠︎ Nodo lunare o perigeo: giorno sconsigliato per lavori in campo</span>
+  <span class="chip">🌱 Giorno buono per seminare o piantare</span>
+  <span class="chip">🍷 Travasare / imbottigliare vino secco</span>
+  <span class="chip">🥂 Imbottigliare vino frizzante</span>
+</div>
+
+<details>
+  <summary>Festa del patrono (facoltativa)</summary>
+  <div class="pat">
+    <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px">Giorno
+      <input type="number" id="pg" min="1" max="31" style="width:70px"></label>
+    <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px">Mese
+      <select id="pm"><option value="">—</option></select></label>
+    <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;flex:1;min-width:140px">Nome
+      <input type="text" id="pn" placeholder="es. Santo patrono"></label>
+    <button type="button" id="ps">Salva</button>
+    <button type="button" id="pc">Togli</button>
+  </div>
+  <div class="note">Viene segnata in rosso come festivo locale.</div>
+</details>
+<div class="toast" id="toast">✓ Impostazioni salvate</div>
+<details class="guida" id="guida" open>
+  <summary id="gtit">🌱 Cosa fare nei vari giorni</summary>
+  <div class="g"><h4><span class="t-radice">🥕 Giorni Radice</span></h4>
+    <p class="gm" id="gm-radice"></p><p class="gg">Semina, trapianto e cura di carote, patate, cipolle, aglio, rape, ravanelli, barbabietole, sedano rapa. Buoni per lavorare il terreno, zappare e concimare. La raccolta degli ortaggi da radice si conserva bene.</p></div>
+  <div class="g"><h4><span class="t-foglia">🌿 Giorni Foglia</span></h4>
+    <p class="gm" id="gm-foglia"></p><p class="gg">Semina e trapianto di insalate, spinaci, bietole, cavoli, porri, prezzemolo ed erbe aromatiche da foglia. Buoni per prati e foraggi, taglio dell'erba e irrigazione. Meglio non raccogliere per la conservazione: le verdure tendono a marcire prima.</p></div>
+  <div class="g"><h4><span class="t-fiore">🌸 Giorni Fiore</span></h4>
+    <p class="gm" id="gm-fiore"></p><p class="gg">Semina e cura di fiori, carciofi, broccoli e cavolfiori, piante officinali da fiore. Ottimi per cogliere fiori recisi, che durano di più, e per i lavori con le api.</p></div>
+  <div class="g"><h4><span class="t-frutto">🍎 Giorni Frutto</span></h4>
+    <p class="gm" id="gm-frutto"></p><p class="gg">Semina e cura di pomodori, peperoni, melanzane, zucchine, zucche, legumi, cereali e alberi da frutto. Buoni per raccogliere frutta e semi da conservare e per la vendemmia.</p></div>
+  <div class="g" id="g-orto"><h4>🥬 Ortaggi da seminare o piantare</h4><div id="gm-orto"></div>
+    <p class="gg">Ogni ortaggio va seminato o piantato nel suo tipo di giorno, evitando i giorni ⚠︎. Nella vista Lista, e toccando un giorno, trovi cosa si può mettere a dimora proprio in quella data.</p></div>
+  <div class="g"><h4>↑ Luna ascendente · ↓ discendente</h4>
+    <p><b>Ascendente:</b> la linfa sale; momento per raccogliere frutta e ortaggi che crescono fuori terra, prelevare marze e fare innesti.<br>
+    <b>Discendente:</b> la linfa scende verso le radici; momento per seminare, trapiantare, potare, concimare e lavorare il terreno.</p></div>
+  <div class="g"><h4>⚠︎ Giorni sconsigliati</h4>
+    <p>Intorno ai nodi lunari e al perigeo è meglio evitare semine, trapianti e lavori in campo.</p></div>
+  <div class="g"><h4>🍷 🥂 Vino</h4>
+    <p class="gm" id="gm-vino"></p><p class="gg"><b>🍷 Vino secco (fermo):</b> travasare e imbottigliare in luna calante, nei giorni Frutto o Fiore, fuori dai giorni sconsigliati: il vino resta più limpido e stabile.<br>
+    <b>🥂 Vino frizzante:</b> imbottigliare in luna crescente, nei giorni Frutto o Fiore, fuori dai giorni sconsigliati: favorisce la ripresa della fermentazione e la presa di spuma.<br>
+    Evitare i giorni Radice e Foglia. Sono indicazioni della tradizione contadina e biodinamica.</p></div>
+</details>
+<div class="modal" id="modal">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h3 id="mtit"></h3>
+    <div class="sub" id="msub"></div>
+    <div class="orto" id="morto"></div>
+    <textarea id="mtxt" placeholder="Scrivi una nota per questo giorno…"></textarea>
+    <div class="err" id="merr"></div>
+    <div class="btns">
+      <button type="button" id="mdel">Elimina</button>
+      <span class="sp"></span>
+      <button type="button" id="mann">Annulla</button>
+      <button type="button" class="primary" id="msav">Salva</button>
+    </div>
+  </div>
+</div>
+<div class="note" id="notestato">Tocca un giorno per scrivere una nota.</div>
+<div class="note">Festività nazionali italiane (incluso il 4 ottobre, San Francesco, dal 2026). Fasi lunari calcolate con gli algoritmi di J. Meeus, ora italiana.</div>
+<div class="note">Giorni biodinamici: posizione della Luna nelle costellazioni astronomiche (metodo di Maria Thun, usato anche dal calendario Biolca). Il colore del giorno è quello prevalente; i cambi di segno sono indicati con l'ora indicativa. Gli orari possono differire di qualche ora dal calendario stampato, che usa confini delle costellazioni leggermente diversi.</div>
+</div>
+
+<script>
+const MESI=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+const GIORNI=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
+const GIORNI_BREVI=["dom","lun","mar","mer","gio","ven","sab"];
+const FASI=[{i:"🌑",n:"Luna nuova"},{i:"🌓",n:"Primo quarto"},{i:"🌕",n:"Luna piena"},{i:"🌗",n:"Ultimo quarto"}];
+
+const $=id=>document.getElementById(id);
+MESI.forEach((m,i)=>{
+  $("mese").insertAdjacentHTML("beforeend",`<option value="${i+1}">${m}</option>`);
+  $("pm").insertAdjacentHTML("beforeend",`<option value="${i+1}">${m}</option>`);
+});
+
+/* ---------- Pasqua (algoritmo gregoriano anonimo) ---------- */
+function pasqua(Y){
+  const a=Y%19,b=Math.floor(Y/100),c=Y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),
+  g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,
+  l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+  mese=Math.floor((h+l-7*m+114)/31),giorno=((h+l-7*m+114)%31)+1;
+  return [mese,giorno];
+}
+
+/* ---------- Patrono ---------- */
+let patrono=null;
+try{ patrono=JSON.parse(localStorage.getItem("cal_patrono")||"null"); }catch(e){}
+function fillPatrono(){
+  $("pg").value=patrono?patrono.g:""; $("pm").value=patrono?patrono.m:""; $("pn").value=patrono?patrono.n:"";
+}
+fillPatrono();
+
+function festivi(Y){
+  const f={};
+  const add=(m,d,n)=>{const k=m+"-"+d; f[k]=f[k]?f[k]+" · "+n:n;};
+  add(1,1,"Capodanno"); add(1,6,"Epifania");
+  if(Y>=1946) add(4,25,"Festa della Liberazione");
+  if(Y>=1947) add(5,1,"Festa del Lavoro");
+  if(Y>=1947) add(6,2,"Festa della Repubblica");
+  add(8,15,"Ferragosto – Assunzione");
+  if(Y>=2026) add(10,4,"San Francesco d'Assisi");
+  add(11,1,"Ognissanti"); add(12,8,"Immacolata Concezione");
+  add(12,25,"Natale"); add(12,26,"Santo Stefano");
+  const [pm,pd]=pasqua(Y);
+  add(pm,pd,"Pasqua");
+  const lun=new Date(Y,pm-1,pd+1);
+  add(lun.getMonth()+1,lun.getDate(),"Lunedì dell'Angelo");
+  if(patrono&&patrono.g&&patrono.m) add(+patrono.m,+patrono.g,patrono.n||"Santo patrono");
+  return f;
+}
+
+/* ---------- Fasi lunari (Meeus, cap. 49) ---------- */
+const rad=x=>x*Math.PI/180, S=x=>Math.sin(rad(x)), C=x=>Math.cos(rad(x));
+function faseJDE(k){ // k con parte frazionaria .0 .25 .5 .75
+  const T=k/1236.85, T2=T*T, T3=T2*T, T4=T3*T;
+  let jde=2451550.09766+29.530588861*k+0.00015437*T2-0.000000150*T3+0.00000000073*T4;
+  const E=1-0.002516*T-0.0000074*T2;
+  const M=2.5534+29.10535670*k-0.0000014*T2-0.00000011*T3;
+  const Mp=201.5643+385.81693528*k+0.0107582*T2+0.00001238*T3-0.000000058*T4;
+  const F=160.7108+390.67050284*k-0.0016118*T2-0.00000227*T3+0.000000011*T4;
+  const O=124.7746-1.56375588*k+0.0020672*T2+0.00000215*T3;
+  const fr=Math.round((k-Math.floor(k))*4)%4;
+  let c=0;
+  if(fr===0||fr===2){
+    const nw=fr===0;
+    c+=(nw?-0.40720:-0.40614)*S(Mp)+(nw?0.17241:0.17302)*E*S(M)+(nw?0.01608:0.01614)*S(2*Mp)
+      +(nw?0.01039:0.01043)*S(2*F)+(nw?0.00739:0.00734)*E*S(Mp-M)-(nw?0.00514:0.00515)*E*S(Mp+M)
+      +(nw?0.00208:0.00209)*E*E*S(2*M)-0.00111*S(Mp-2*F)-0.00057*S(Mp+2*F)+0.00056*E*S(2*Mp+M)
+      -0.00042*S(3*Mp)+0.00042*E*S(M+2*F)+0.00038*E*S(M-2*F)-0.00024*E*S(2*Mp-M)-0.00017*S(O)
+      -0.00007*S(Mp+2*M)+0.00004*S(2*Mp-2*F)+0.00004*S(3*M)+0.00003*S(Mp+M-2*F)+0.00003*S(2*Mp+2*F)
+      -0.00003*S(Mp+M+2*F)+0.00003*S(Mp-M+2*F)-0.00002*S(Mp-M-2*F)-0.00002*S(3*Mp+M)+0.00002*S(4*Mp);
+  }else{
+    c+=-0.62801*S(Mp)+0.17172*E*S(M)-0.01183*E*S(Mp+M)+0.00862*S(2*Mp)+0.00804*S(2*F)
+      +0.00454*E*S(Mp-M)+0.00204*E*E*S(2*M)-0.00180*S(Mp-2*F)-0.00070*S(Mp+2*F)-0.00040*S(3*Mp)
+      -0.00034*E*S(2*Mp-M)+0.00032*E*S(M+2*F)+0.00032*E*S(M-2*F)-0.00028*E*E*S(Mp+2*M)
+      +0.00027*E*S(2*M)-0.00017*S(O)-0.00005*S(Mp-M-2*F)+0.00004*S(2*Mp+2*F)-0.00004*S(Mp+M+2*F)
+      +0.00004*S(Mp-2*M)+0.00003*S(Mp+M-2*F)+0.00003*S(3*M)+0.00002*S(2*Mp-2*F)+0.00002*S(Mp-M+2*F)
+      -0.00002*S(3*Mp+M);
+    const W=0.00306-0.00038*E*C(M)+0.00026*C(Mp)-0.00002*C(Mp-M)+0.00002*C(Mp+M)+0.00002*C(2*F);
+    c+= fr===1?W:-W;
+  }
+  // correzioni planetarie
+  const A=[299.77+0.107408*k-0.009173*T2,251.88+0.016321*k,251.83+26.651886*k,349.42+36.412478*k,
+    84.66+18.206239*k,141.74+53.303771*k,207.14+2.453732*k,154.84+7.306860*k,34.52+27.261239*k,
+    207.19+0.121824*k,291.34+1.844379*k,161.72+24.198154*k,239.56+25.513099*k,331.55+3.592518*k];
+  const co=[0.000325,0.000165,0.000164,0.000126,0.000110,0.000062,0.000060,0.000056,0.000047,0.000042,0.000040,0.000037,0.000035,0.000023];
+  for(let i=0;i<14;i++) c+=co[i]*S(A[i]);
+  return jde+c;
+}
+const fmtRoma=new Intl.DateTimeFormat("it-IT",{timeZone:"Europe/Rome",year:"numeric",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+function jdeToRoma(jde){
+  const dt=69/86400; // ΔT approssimato
+  const ms=(jde-dt-2440587.5)*86400000;
+  const p={}; fmtRoma.formatToParts(new Date(ms)).forEach(x=>p[x.type]=x.value);
+  return {y:+p.year,m:+p.month,d:+p.day,ora:(p.hour==="24"?"00":p.hour)+":"+p.minute};
+}
+function fasiMese(Y,Mn){
+  const res={};
+  const k0=Math.floor((Y+(Mn-1)/12-2000)*12.3685)-1;
+  for(let k=k0;k<=k0+3;k++){
+    for(let q=0;q<4;q++){
+      const t=jdeToRoma(faseJDE(k+q/4));
+      if(t.y===Y&&t.m===Mn) res[t.d]={...FASI[q],ora:t.ora};
+    }
+  }
+  return res;
+}
+
+/* ---------- Posizione della Luna (Meeus, cap. 47, serie ridotta) ---------- */
+const LT=[ // D, M, M', F, coeff long (1e-6°), coeff dist (m)
+ [0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],
+ [0,1,0,0,-185116,48888],[0,0,0,2,-114332,-3149],[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],
+ [2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],[1,0,0,0,-34720,108743],
+ [0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],
+ [4,0,-1,0,10675,-34782],[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],
+ [2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],[2,-1,1,0,4036,-12831],
+ [2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403],[0,1,-2,0,-2689,-7003],
+ [2,0,-1,2,-2602,0],[2,-1,-2,0,2390,10056],[1,0,1,0,-2348,6322],[2,-2,0,0,2236,-9884]];
+const BT=[ // D, M, M', F, coeff lat (1e-6°)
+ [0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],
+ [2,0,-1,-1,46271],[2,0,0,1,32573],[0,0,2,1,17198],[2,0,1,-1,9266],[0,0,2,-1,8822],
+ [2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463]];
+function lunaPos(jd){
+  const T=(jd-2451545)/36525;
+  const Lp=218.3164477+481267.88123421*T, D=297.8501921+445267.1114034*T,
+    M=357.5291092+35999.0502909*T, Mp=134.9633964+477198.8675055*T, F=93.2720950+483202.0175233*T;
+  const E=1-0.002516*T-0.0000074*T*T;
+  let sl=0,sr=0,sb=0;
+  for(const [d,m,mp,f,cl,cr] of LT){
+    const a=d*D+m*M+mp*Mp+f*F, e=Math.abs(m)===1?E:Math.abs(m)===2?E*E:1;
+    sl+=cl*e*S(a); sr+=cr*e*C(a);
+  }
+  for(const [d,m,mp,f,cb] of BT){
+    const e=Math.abs(m)===1?E:Math.abs(m)===2?E*E:1; sb+=cb*e*S(d*D+m*M+mp*Mp+f*F);
+  }
+  const lon=((Lp+sl/1e6)%360+360)%360, lat=sb/1e6, dist=385000.56+sr/1000;
+  const eps=rad(23.4393), dec=Math.asin(Math.sin(rad(lat))*Math.cos(eps)+Math.cos(rad(lat))*Math.sin(eps)*Math.sin(rad(lon)))*180/Math.PI;
+  return {lon,lat,dist,dec};
+}
+// confini delle costellazioni sull'eclittica (longitudine J2000); Ofiuco unito allo Scorpione
+const COST=[["Ariete",28.7,"frutto"],["Toro",53.4,"radice"],["Gemelli",90.1,"fiore"],["Cancro",118.3,"foglia"],
+ ["Leone",138.2,"frutto"],["Vergine",174.2,"radice"],["Bilancia",218.0,"fiore"],["Scorpione",241.0,"foglia"],
+ ["Sagittario",266.3,"frutto"],["Capricorno",299.7,"radice"],["Acquario",327.9,"fiore"],["Pesci",351.6,"foglia"]];
+const ELEM={frutto:{i:"🍎",n:"Frutto"},radice:{i:"🥕",n:"Radice"},fiore:{i:"🌸",n:"Fiore"},foglia:{i:"🌿",n:"Foglia"}};
+function costellazione(lon,Y){
+  const l=((lon-0.013969*(Y-2000))%360+360)%360; // riporta a J2000
+  let c=COST[COST.length-1];
+  for(const x of COST) if(l>=x[1]) c=x;
+  return c;
+}
+function soleLon(jd){
+  const T=(jd-2451545)/36525, M=357.52911+35999.05029*T;
+  return ((280.46646+36000.76983*T+(1.914602-0.004817*T)*S(M)+0.019993*S(2*M)+0.000289*S(3*M))%360+360)%360;
+}
+const dateToJD=dt=>dt.getTime()/86400000+2440587.5+69/86400;
+const hhmm=dt=>String(dt.getHours()).padStart(2,"0")+":"+String(dt.getMinutes()).padStart(2,"0");
+const bioCache={};
+function bioMese(Y,Mn){
+  const key=Y+"-"+Mn; if(bioCache[key]) return bioCache[key];
+  const n=new Date(Y,Mn,0).getDate(), STEP=20; // minuti
+  const res={};
+  // campioni dal giorno 0 al giorno n+1 per trovare estremi/nodi
+  const samp=[];
+  for(let t=new Date(Y,Mn-1,0).getTime(); t<=new Date(Y,Mn-1,n+2).getTime(); t+=STEP*60000){
+    const dt=new Date(t), p=lunaPos(dateToJD(dt)); samp.push({dt,p,c:costellazione(p.lon,Y)});
+  }
+  for(let d=1;d<=n;d++) res[d]={cnt:{},cambi:[],eventi:[]};
+  for(let i=0;i<samp.length;i++){
+    const s=samp[i], d=s.dt.getDate();
+    const inMese=s.dt.getMonth()===Mn-1&&s.dt.getFullYear()===Y;
+    if(inMese){
+      const r=res[d]; r.cnt[s.c[2]]=(r.cnt[s.c[2]]||0)+1;
+      if(r.first===undefined) r.first=s.c;
+      if(i>0&&samp[i-1].c[0]!==s.c[0]) r.cambi.push({ora:hhmm(s.dt),c:s.c});
+    }
+    if(i>0&&i<samp.length-1&&inMese){
+      const a=samp[i-1].p,b=s.p,c=samp[i+1].p;
+      if(b.dist<a.dist&&b.dist<=c.dist) res[d].eventi.push({t:"perigeo",ora:hhmm(s.dt)});
+      if(b.dist>a.dist&&b.dist>=c.dist) res[d].eventi.push({t:"apogeo",ora:hhmm(s.dt)});
+      if(a.lat<0&&b.lat>=0) res[d].eventi.push({t:"nodo ascendente",ora:hhmm(s.dt)});
+      if(a.lat>0&&b.lat<=0) res[d].eventi.push({t:"nodo discendente",ora:hhmm(s.dt)});
+    }
+  }
+  for(let d=1;d<=n;d++){
+    const r=res[d];
+    r.elem=Object.keys(r.cnt).sort((a,b)=>r.cnt[b]-r.cnt[a])[0];
+    const d1=lunaPos(dateToJD(new Date(Y,Mn-1,d,12))).dec, d2=lunaPos(dateToJD(new Date(Y,Mn-1,d+1,12))).dec;
+    r.asc=d2>d1;
+    r.sfav=r.eventi.some(e=>e.t!=="apogeo");
+    const jn=dateToJD(new Date(Y,Mn-1,d,12)), el=((lunaPos(jn).lon-soleLon(jn))%360+360)%360;
+    r.calante=el>180;
+    const okVino=!r.sfav&&(r.elem==="frutto"||r.elem==="fiore");
+    r.secco=okVino&&r.calante;
+    r.friz=okVino&&!r.calante;
+  }
+  return bioCache[key]=res;
+}
+
+/* ---------- Numero della settimana (ISO 8601) ---------- */
+function settimana(Y,Mn,d){
+  const t=new Date(Date.UTC(Y,Mn-1,d)), g=(t.getUTCDay()+6)%7;
+  t.setUTCDate(t.getUTCDate()-g+3);
+  const p=new Date(Date.UTC(t.getUTCFullYear(),0,4));
+  return 1+Math.round(((t-p)/86400000-3+((p.getUTCDay()+6)%7))/7);
+}
+
+/* ---------- Ortaggi da seminare / piantare ---------- */
+const TIPO_ORTO={
+ radice:["carota","ravanello","barbabietola","rapa","cipolla","aglio","scalogno","patata","sedano rapa","topinambur"],
+ foglia:["lattuga","lattuga da taglio","spinacio","bietola","rucola","prezzemolo","valerianella","cavolo cappuccio","verza","cavolo nero","porro","sedano","finocchio","indivia","scarola","radicchio","cicoria","basilico","cipollotto"],
+ fiore:["cavolfiore","broccolo","carciofo"],
+ frutto:["pomodoro","peperone","melanzana","zucchina","zucca","cetriolo","fagiolo","fagiolino","piselli","fave","mais dolce","melone","anguria","fragola"]
+};
+const MODI={c:"Semina in campo",p:"Semina in semenzaio o al riparo",t:"Trapianto",b:"Pianta bulbi e tuberi"};
+// per ogni mese: modo -> elenco
+const ORTO={
+1:{p:"peperone, melanzana, lattuga da taglio, rucola, spinacio, ravanello",b:"aglio",c:"fave"},
+2:{p:"pomodoro, peperone, melanzana, sedano, porro, cavolo cappuccio, cavolfiore, lattuga, ravanello, carota",b:"aglio, scalogno, cipolla",c:"piselli, fave, spinacio"},
+3:{c:"carota, ravanello, barbabietola, cipolla, piselli, fave, spinacio, lattuga, rucola, prezzemolo, bietola",p:"pomodoro, zucchina, cetriolo, basilico, cavolfiore, broccolo, sedano, porro",b:"patata, carciofo",t:"lattuga, cipolla"},
+4:{c:"carota, barbabietola, ravanello, fagiolo, zucchina, zucca, mais dolce, cetriolo, lattuga, bietola, basilico, prezzemolo",b:"patata",t:"lattuga, cavolo cappuccio, broccolo, cavolfiore, sedano, pomodoro"},
+5:{c:"fagiolo, fagiolino, zucchina, zucca, cetriolo, melone, anguria, mais dolce, carota, ravanello, lattuga, basilico, bietola",t:"pomodoro, peperone, melanzana, zucchina, sedano, porro, verza"},
+6:{c:"fagiolino, carota, ravanello, lattuga, bietola, indivia, radicchio, finocchio, cavolo nero",t:"porro, sedano, cavolfiore, verza, cavolo cappuccio"},
+7:{c:"carota, rapa, ravanello, finocchio, radicchio, indivia, scarola, lattuga, bietola, fagiolino, cavolo nero",t:"cavolfiore, verza, broccolo, porro, radicchio"},
+8:{c:"rapa, ravanello, carota, spinacio, valerianella, rucola, lattuga, cicoria, prezzemolo",t:"finocchio, radicchio, scarola, verza, cavolo nero"},
+9:{c:"spinacio, valerianella, rucola, ravanello, rapa, lattuga, cipolla, prezzemolo, fave, piselli",b:"aglio",t:"lattuga, verza, finocchio, fragola"},
+10:{c:"fave, piselli, valerianella, spinacio, ravanello",b:"aglio, scalogno, cipolla",t:"lattuga, cipollotto, fragola"},
+11:{b:"aglio, scalogno, cipolla",c:"fave, piselli",p:"lattuga da taglio, valerianella, spinacio"},
+12:{b:"aglio",c:"fave",p:"lattuga da taglio, rucola, valerianella"}
+};
+function tipoOrtaggio(nome){ for(const e in TIPO_ORTO) if(TIPO_ORTO[e].includes(nome)) return e; return null; }
+// restituisce {modo: [ortaggi]} per mese ed elemento
+function ortiPer(Mn,elem){
+  const r={}, O=ORTO[Mn]||{};
+  for(const m of ["b","c","p","t"]){ if(!O[m]) continue;
+    const l=O[m].split(",").map(x=>x.trim()).filter(x=>tipoOrtaggio(x)===elem);
+    if(l.length) r[m]=l; }
+  return r;
+}
+function ortiTesto(Mn,elem){
+  const r=ortiPer(Mn,elem);
+  return Object.keys(r).map(m=>`${MODI[m]}: ${r[m].join(", ")}`).join(" · ");
+}
+
+/* ---------- Lavori del mese ---------- */
+const LAVORI={
+1:{radice:"Se il terreno non è gelato: vangatura e letamazione. Raccolta di topinambur, rape e carote rimaste in campo.",
+ foglia:"Raccolta di radicchio, cavoli e verze. Semina in semenzaio protetto di lattughe da taglio.",
+ fiore:"Raccolta di broccoli e cavolfiori. Cura delle piante in serra e in vaso.",
+ frutto:"Potatura di vite e alberi da frutto in luna calante. A fine mese semina in semenzaio riscaldato di peperoni e melanzane.",
+ vino:"Travasi del vino nuovo in luna calante, meglio nelle giornate fredde e serene."},
+2:{radice:"Semina sotto tunnel di ravanelli e carote precoci. Messa a dimora di aglio e cipolle da bulbilli.",
+ foglia:"Semina in coltura protetta di lattughe, spinaci e prezzemolo. Concimazione dei prati.",
+ fiore:"Semina in semenzaio di cavolfiori e broccoli precoci. Messa a dimora dei bulbi a fioritura estiva.",
+ frutto:"Potatura di vite e frutteti. Semina in semenzaio di pomodori, peperoni e melanzane. Innesti a spacco in luna ascendente.",
+ vino:"Secondo travaso. Imbottigliamento dei vini bianchi giovani."},
+3:{radice:"Semina in campo di carote, ravanelli, barbabietole e cipolle. A fine mese messa a dimora delle patate.",
+ foglia:"Semina di lattughe, spinaci, bietole, rucola e prezzemolo. Trapianto delle prime lattughe.",
+ fiore:"Messa a dimora dei carducci di carciofo. Semina di cavolfiori e broccoli.",
+ frutto:"Semina in semenzaio di pomodori, zucchine e cetrioli; in campo piselli e fave. Innesti in luna ascendente.",
+ vino:"Imbottigliamento dei vini frizzanti con rifermentazione in bottiglia, in luna crescente."},
+4:{radice:"Messa a dimora delle patate, semina di carote, bietola rossa e ravanelli. Sarchiature.",
+ foglia:"Semina di insalate, sedano, basilico e cavoli estivi. Primi sfalci dei prati.",
+ fiore:"Trapianto di broccoli e cavolfiori. Semina dei fiori annuali.",
+ frutto:"Semina in campo di fagioli, zucchine, zucche e mais. Trapianto dei pomodori a fine mese, al riparo. Trattamenti alla vite.",
+ vino:"Ultimi imbottigliamenti prima del caldo."},
+5:{radice:"Rincalzatura delle patate. Semina di carote e ravanelli. Pulizia dalle erbe infestanti.",
+ foglia:"Semina di insalate e cavoli autunnali. Primo taglio del fieno.",
+ fiore:"Raccolta dei fiori di sambuco e delle officinali in fiore. Semina dei cavolfiori autunnali.",
+ frutto:"Trapianto di pomodori, peperoni, melanzane e zucchine. Semina dei fagioli. Legatura e scacchiatura della vite.",
+ vino:"Controllo e colmatura delle botti. Evitare i travasi nelle giornate calde."},
+6:{radice:"Raccolta di aglio, cipolle e patate novelle. Semina di carote.",
+ foglia:"Semina di radicchio, indivie e cavoli invernali. Secondo taglio del fieno.",
+ fiore:"Raccolta di lavanda ed erbe officinali.",
+ frutto:"Raccolta di ciliegie e piselli. Sfemminellatura dei pomodori e cimatura della vite. Trebbiatura del frumento.",
+ vino:"Imbottigliare i vini fermi rimasti solo nelle giornate fresche."},
+7:{radice:"Raccolta di patate, aglio e cipolle da conservare. Semina di carote e rape autunnali.",
+ foglia:"Semina di radicchio, scarola e cavoli. Irrigazioni.",
+ fiore:"Raccolta di fiori ed erbe officinali da essiccare.",
+ frutto:"Raccolta di pomodori, zucchine, fagioli e pesche. Semina di fagiolini tardivi. Potatura verde dei frutteti.",
+ vino:"Preparare la cantina: pulizia di botti e attrezzi."},
+8:{radice:"Semina di rape, ravanelli e carote invernali. Raccolta delle cipolle.",
+ foglia:"Semina di spinaci, lattughe autunnali e valerianella. Trapianto di cavoli e radicchio.",
+ fiore:"Semina di cavolfiori e di fiori biennali.",
+ frutto:"Raccolta di frutta e ortaggi estivi e dei semi da conservare. Inizio della vendemmia delle uve precoci.",
+ vino:"Preparazione per la vendemmia."},
+9:{radice:"Semina di ravanelli e rape. A fine mese messa a dimora di aglio e cipolle invernali.",
+ foglia:"Semina di spinaci, valerianella e lattughe invernali. Trapianto del radicchio.",
+ fiore:"Messa a dimora dei bulbi primaverili (tulipani, narcisi).",
+ frutto:"Vendemmia. Raccolta di mele, pere e noci. A fine mese semina di fave e piselli invernali.",
+ vino:"Vendemmia e pigiatura, meglio nei giorni Frutto."},
+10:{radice:"Messa a dimora di aglio, scalogno e cipolle. Raccolta di carote, rape e patate tardive. Letamazione.",
+ foglia:"Semina di valerianella e spinaci. Raccolta del radicchio. Ultimi sfalci.",
+ fiore:"Messa a dimora dei bulbi. Raccolta degli ultimi fiori.",
+ frutto:"Raccolta di olive, cachi, castagne e kiwi. Semina di fave e piselli. Svinatura.",
+ vino:"Svinatura e primo travaso del vino nuovo in luna calante."},
+11:{radice:"Messa a dimora di aglio e scalogno. Vangatura e concimazione con letame. Raccolta di topinambur e carote.",
+ foglia:"Raccolta di radicchio, cavoli e verze. Protezione delle insalate con tessuto non tessuto.",
+ fiore:"Messa a dimora dei bulbi tardivi. Raccolta di cavolfiori e broccoli.",
+ frutto:"Messa a dimora di alberi da frutto e viti. Raccolta di olive e kiwi. Inizio delle potature in luna calante.",
+ vino:"Travaso del vino nuovo in luna calante (il travaso di San Martino)."},
+12:{radice:"Vangatura e letamazione se il terreno non è gelato. Raccolta di rape e carote.",
+ foglia:"Raccolta di radicchio, verze e cavoli. Pulizia dell'orto.",
+ fiore:"Raccolta dei cavolfiori. Cura delle piante in vaso.",
+ frutto:"Potatura di alberi da frutto e vite in luna calante. Messa a dimora degli alberi a radice nuda.",
+ vino:"Travasi e colmature delle botti in luna calante."}
+};
+function aggiornaGuida(Mn){
+  const L=LAVORI[Mn];
+  $("gtit").textContent=L?`🌱 Cosa fare a ${MESI[Mn-1].toLowerCase()}`:"🌱 Cosa fare nei vari giorni";
+  let oh="";
+  if(L) ["radice","foglia","fiore","frutto"].forEach(e=>{
+    const r=ortiPer(Mn,e); if(!Object.keys(r).length) return;
+    oh+=`<div class="oe"><span class="t-${e}">${ELEM[e].i} Nei giorni ${ELEM[e].n}</span>${Object.keys(r).map(m=>`<div><b>${MODI[m]}:</b> ${r[m].join(", ")}</div>`).join("")}</div>`;
+  });
+  $("gm-orto").innerHTML=L?(oh||`<div class="oe">A ${MESI[Mn-1].toLowerCase()} non ci sono semine o trapianti consigliati.</div>`):`<div class="oe">Scegli un mese per vedere gli ortaggi da seminare o piantare.</div>`;
+  ["radice","foglia","fiore","frutto","vino"].forEach(k=>{
+    $("gm-"+k).innerHTML=L?`<b>A ${MESI[Mn-1].toLowerCase()}:</b> ${L[k]}`:"";
+  });
+}
+
+/* ---------- Render ---------- */
+let bio=false;
+try{ bio=localStorage.getItem("cal_bio")==="1"; }catch(e){}
+let vista="griglia";
+try{ vista=localStorage.getItem("cal_vista")||"griglia"; }catch(e){}
+function setVistaBtns(){ document.querySelectorAll("#vista button").forEach(b=>b.classList.toggle("on",b.dataset.v===vista)); }
+setVistaBtns();
+
+function renderMese(Y,Mn,fest,compatto){
+  const oggi=new Date(); const isOggi=d=>oggi.getFullYear()===Y&&oggi.getMonth()+1===Mn&&oggi.getDate()===d;
+  const n=new Date(Y,Mn,0).getDate();
+  const fasi=fasiMese(Y,Mn);
+  const B=bio?bioMese(Y,Mn):null;
+  const ec=d=>B?" e-"+B[d].elem:"";
+  const bioRiga=d=>{
+    if(!B) return "";
+    const b=B[d], e=ELEM[b.elem];
+    let s=`<span class="t-${b.first[2]}">${ELEM[b.first[2]].i} ${ELEM[b.first[2]].n}</span>`;
+    b.cambi.forEach(c=>s+=` → <span class="t-${c.c[2]}">${ELEM[c.c[2]].i} ${ELEM[c.c[2]].n}</span> dalle ${c.ora}`);
+    s+=` · ${b.asc?"↑ ascendente":"↓ discendente"} · luna ${b.calante?"calante":"crescente"}`;
+    if(b.secco) s+=` · <b>🍷 travasi e imbottigliamento vino secco</b>`;
+    if(b.friz) s+=` · <b>🥂 imbottigliamento vino frizzante</b>`;
+    const ot=b.sfav?"":ortiTesto(Mn,b.elem);
+    if(ot) s+=`<div class="orto">🌱 ${ot}</div>`;
+    b.eventi.forEach(ev=>s+=` · ${ev.t==="apogeo"?"":"⚠︎ "}${ev.t} ore ${ev.ora}`);
+    return `<div class="bioinfo">${s}</div>`;
+  };
+  const bioCella=d=>{
+    if(!B) return "";
+    const b=B[d];
+    const icone=[b.elem,...b.cambi.map(c=>c.c[2])].filter((x,i,a)=>a.indexOf(x)===i).map(x=>ELEM[x].i).join("");
+    return `<span class="b">${icone} ${b.asc?"↑":"↓"}${b.sfav?" ⚠︎":""}${b.secco?" 🍷":""}${b.friz?" 🥂":""}${(!b.sfav&&ortiTesto(Mn,b.elem))?" 🌱":""}</span>`;
+  };
+  const bioTitle=d=>{
+    if(!B) return "";
+    const b=B[d]; let s=` – ${ELEM[b.first[2]].n}`;
+    b.cambi.forEach(c=>s+=` → ${ELEM[c.c[2]].n} dalle ${c.ora}`);
+    s+=`, luna ${b.asc?"ascendente":"discendente"} e ${b.calante?"calante":"crescente"}`;
+    if(b.secco) s+=", adatto a travasare/imbottigliare vino secco";
+    if(b.friz) s+=", adatto a imbottigliare vino frizzante";
+    b.eventi.forEach(ev=>s+=`, ${ev.t} ore ${ev.ora}`);
+    return s;
+  };
+  const nk=d=>`${Y}-${String(Mn).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let h=`<section class="month"><h2>${MESI[Mn-1]} <small>${Y}</small></h2>`;
+  if(vista==="lista"&&!compatto){
+    h+=`<div class="list">`;
+    for(let d=1;d<=n;d++){
+      const w=new Date(Y,Mn-1,d).getDay(), fn=fest[Mn+"-"+d], f=fasi[d];
+      const r=(w===0||w===6||fn)?" r":"";
+      h+=`<div data-k="${nk(d)}" class="row${r}${fn?" hol":""}${isOggi(d)?" today":""}${w===1&&d>1?" wk":""}${ec(d)}">
+        <div class="n">${d}</div>
+        <div><div class="dn">${GIORNI[w]}${(w===1||d===1)?` <span class="wl">· sett. ${settimana(Y,Mn,d)}</span>`:""}</div>${fn?`<div class="h">${fn}</div>`:""}${bioRiga(d)}${note[nk(d)]?`<div class="nt">📝 ${esc(note[nk(d)])}</div>`:""}</div>
+        <div class="m">${f?`${f.i} ${f.n}<br>ore ${f.ora}`:""}</div></div>`;
+    }
+    h+=`</div>`;
+  }else{
+    h+=`<div class="grid">`;
+    h+=`<div class="dow wn">sett</div>`;
+    ["lun","mar","mer","gio","ven","sab","dom"].forEach((g,i)=>h+=`<div class="dow${i>=5?" r":""}">${g}</div>`);
+    const primo=(new Date(Y,Mn-1,1).getDay()+6)%7;
+    h+=`<div class="wn">${settimana(Y,Mn,1)}</div>`;
+    for(let i=0;i<primo;i++) h+=`<div class="cell empty"></div>`;
+    for(let d=1;d<=n;d++){
+      const w=new Date(Y,Mn-1,d).getDay(), fn=fest[Mn+"-"+d], f=fasi[d];
+      if(w===1&&d>1) h+=`<div class="wn">${settimana(Y,Mn,d)}</div>`;
+      const r=(w===0||w===6||fn)?" r":"";
+      h+=`<div data-k="${nk(d)}" class="cell${r}${fn?" hol":""}${isOggi(d)?" today":""}${ec(d)}" title="${GIORNI[w]} ${d} ${MESI[Mn-1]}${fn?" – "+fn:""}${f?" – "+f.n+" ore "+f.ora:""}${bioTitle(d)}">
+        <span class="n">${d}</span><span class="d">${GIORNI_BREVI[w]}</span>
+        ${f?`<span class="m">${f.i}</span>`:""}${fn?`<span class="h">${fn}</span>`:""}${note[nk(d)]?`<span class="nt">${esc(note[nk(d)])}</span><span class="nd">📝</span>`:""}${bioCella(d)}</div>`;
+    }
+    h+=`</div>`;
+    if(!compatto){
+      const lst=Object.keys(fasi).sort((a,b)=>a-b).map(d=>`<span>${fasi[d].i} ${d} ${MESI[Mn-1].toLowerCase()}, ore ${fasi[d].ora}</span>`).join("");
+      if(lst) h+=`<div class="phases">${lst}</div>`;
+    }
+  }
+  return h+`</section>`;
+}
+
+function render(){
+  const Y=parseInt($("anno").value,10), Mn=parseInt($("mese").value,10);
+  if(!Y||Y<1600||Y>2400) return;
+  const fest=festivi(Y), out=$("out");
+  const bc=bio?" bio":"";
+  if(Mn===0){
+    out.className="months"+(vista==="lista"?"":" year")+bc;
+    let h=""; for(let m=1;m<=12;m++) h+=renderMese(Y,m,fest,vista!=="lista"&&true);
+    out.innerHTML=h;
+  }else{
+    out.className="months"+bc;
+    out.innerHTML=renderMese(Y,Mn,fest,false);
+  }
+  {
+    let pl,nl;
+    if(Mn===0){ pl=String(Y-1); nl=String(Y+1); }
+    else { pl=`${MESI[(Mn+10)%12]}${Mn===1?" "+(Y-1):""}`; nl=`${MESI[Mn%12]}${Mn===12?" "+(Y+1):""}`; }
+    out.insertAdjacentHTML("beforeend",`<div class="navbot"><button type="button" data-sposta="-1">‹ ${pl}</button><button type="button" data-sposta="1">${nl} ›</button></div>`);
+  }
+  $("biolegend").classList.toggle("on",bio);
+  $("guida").classList.toggle("on",bio);
+  aggiornaGuida(Mn);
+  $("biobtn").classList.toggle("on",bio);
+}
+
+function daHash(){
+  const h=location.hash.slice(1); let m;
+  if((m=h.match(/^m(\d{4})-(\d{2})$/))){ $("anno").value=m[1]; $("mese").value=+m[2]; return true; }
+  if((m=h.match(/^a(\d{4})$/))){ $("anno").value=m[1]; $("mese").value=0; return true; }
+  return false;
+}
+function scrollOggi(){ const t=$("out").querySelector(".today"); if(t) t.scrollIntoView({block:"center"}); }
+let tienOggiFino=0;
+function vaiOggi(){ const d=new Date(); $("anno").value=d.getFullYear(); $("mese").value=d.getMonth()+1; render();
+  tienOggiFino=Date.now()+12000; setTimeout(scrollOggi,80); }
+function sposta(dir){
+  tienOggiFino=0;
+  let Y=+$("anno").value, Mn=+$("mese").value;
+  if(Mn===0) Y+=dir; else { Mn+=dir; if(Mn<1){Mn=12;Y--;} if(Mn>12){Mn=1;Y++;} }
+  $("anno").value=Y; $("mese").value=Mn; render();
+}
+
+$("f").addEventListener("submit",e=>{e.preventDefault();tienOggiFino=0;render();});
+window.addEventListener("touchmove",()=>{tienOggiFino=0;},{passive:true});
+window.addEventListener("wheel",()=>{tienOggiFino=0;},{passive:true});
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(Date.now()<tienOggiFino) scrollOggi(); });
+$("mese").addEventListener("change",()=>{tienOggiFino=0;render();});
+$("prev").onclick=()=>sposta(-1);
+$("next").onclick=()=>sposta(1);
+$("oggi").onclick=vaiOggi;
+$("biobtn").onclick=()=>{ bio=!bio; try{localStorage.setItem("cal_bio",bio?"1":"0");}catch(e){} render(); salvaImpostazioni(); };
+document.querySelectorAll("#vista button").forEach(b=>b.onclick=()=>{
+  vista=b.dataset.v; try{localStorage.setItem("cal_vista",vista);}catch(e){} setVistaBtns(); render(); salvaImpostazioni();
+});
+$("ps").onclick=()=>{
+  const g=+$("pg").value, m=+$("pm").value;
+  if(!g||!m) return;
+  patrono={g,m,n:$("pn").value.trim()};
+  try{localStorage.setItem("cal_patrono",JSON.stringify(patrono));}catch(e){}
+  render(); salvaImpostazioni();
+};
+$("pc").onclick=()=>{ patrono=null; try{localStorage.removeItem("cal_patrono");}catch(e){} fillPatrono(); render(); salvaImpostazioni(); };
+
+/* ---------- Impostazioni ---------- */
+let toastT=null;
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),1800); }
+let salvando=Promise.resolve();
+function salvaImpostazioni(){
+  const dati={vista,bio,patrono:patrono||null};
+  if(!noteRef){ toast("✓ Impostazioni salvate su questo dispositivo"); return; }
+  salvando=salvando.then(()=>noteRef.doc("impostazioni").set(dati))
+    .then(()=>toast("✓ Impostazioni salvate"))
+    .catch(()=>toast("Impostazioni salvate solo su questo dispositivo"));
+}
+function applicaImpostazioni(x){
+  if(x.vista==="griglia"||x.vista==="lista") vista=x.vista;
+  if(typeof x.bio==="boolean") bio=x.bio;
+  patrono=(x.patrono&&x.patrono.g&&x.patrono.m)?x.patrono:null;
+  try{ localStorage.setItem("cal_vista",vista); localStorage.setItem("cal_bio",bio?"1":"0");
+       if(patrono) localStorage.setItem("cal_patrono",JSON.stringify(patrono)); else localStorage.removeItem("cal_patrono"); }catch(e){}
+  setVistaBtns(); fillPatrono();
+}
+
+/* ---------- Note ---------- */
+let note={}, noteRef=null;
+try{ note=JSON.parse(localStorage.getItem("cal_note")||"{}")||{}; }catch(e){ note={}; }
+let notaKey=null;
+function apriNota(k){
+  notaKey=k;
+  const [y,m,d]=k.split("-").map(Number), w=new Date(y,m-1,d).getDay();
+  $("mtit").textContent=`${GIORNI[w]} ${d} ${MESI[m-1].toLowerCase()} ${y}`;
+  const fn=festivi(y)[m+"-"+d]; $("msub").textContent=fn||"";
+  let mo="";
+  if(bio){ const b=bioMese(y,m)[d];
+    if(b.sfav) mo="⚠︎ Giorno sconsigliato per semine e trapianti";
+    else { const ot=ortiTesto(m,b.elem); mo=`${ELEM[b.elem].i} Giorno ${ELEM[b.elem].n}`+(ot?` — 🌱 ${ot}`:""); } }
+  $("morto").textContent=mo; $("morto").style.display=mo?"block":"none";
+  $("mtxt").value=note[k]||""; $("merr").textContent="";
+  $("mdel").style.visibility=note[k]?"visible":"hidden";
+  $("modal").classList.add("on");
+  setTimeout(()=>$("mtxt").focus(),50);
+}
+function chiudiNota(){ $("modal").classList.remove("on"); notaKey=null; }
+async function salvaNota(testo){
+  const k=notaKey; if(!k) return;
+  testo=testo.trim();
+  $("msav").disabled=$("mdel").disabled=true; $("merr").textContent="";
+  try{
+    if(noteRef){
+      if(testo) await noteRef.doc(k).set({testo,agg:Date.now()});
+      else await noteRef.doc(k).delete();
+    }
+    if(testo) note[k]=testo; else delete note[k];
+    if(!noteRef){ try{ localStorage.setItem("cal_note",JSON.stringify(note)); }catch(e){} }
+    chiudiNota(); render(); cercaNote();
+  }catch(e){
+    $("merr").textContent="Non sono riuscito a salvare la nota. Riprova tra poco.";
+  }finally{ $("msav").disabled=$("mdel").disabled=false; }
+}
+$("out").addEventListener("click",e=>{
+  const nb=e.target.closest("[data-sposta]");
+  if(nb){ sposta(+nb.dataset.sposta); $("f").scrollIntoView({behavior:"smooth",block:"start"}); return; }
+  const el=e.target.closest("[data-k]"); if(el) apriNota(el.dataset.k); });
+$("msav").onclick=()=>salvaNota($("mtxt").value);
+$("mdel").onclick=()=>salvaNota("");
+$("mann").onclick=chiudiNota;
+$("modal").addEventListener("click",e=>{ if(e.target.id==="modal") chiudiNota(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") chiudiNota(); });
+
+(async()=>{
+  try{
+    if(typeof claude==="undefined"||!claude.use) return;
+    const db=await claude.use("db"), user=await claude.use("user");
+    const id=user?await user.id():null;
+    if(!db||!id) return;
+    noteRef=db.collection("data/users/"+id);
+    const t=setTimeout(()=>{ $("notestato").textContent="Le note salvate non sono ancora raggiungibili: controlla la connessione."; },10000);
+    noteRef.onSnapshot(snap=>{
+      const n={}; snap.docs.forEach(d=>{ const x=d.data(); if(!x) return;
+        if(d.id==="impostazioni"){ applicaImpostazioni(x); return; }
+        if(/^\d{4}-\d{2}-\d{2}$/.test(d.id)&&typeof x.testo==="string") n[d.id]=x.testo; });
+      note=n;
+      if(!snap.metadata.fromCache){ clearTimeout(t); $("notestato").textContent="Tocca un giorno per scrivere una nota. Con Google Drive collegato le ritrovi su tutti i tuoi dispositivi."; }
+      render(); cercaNote();
+      if(Date.now()<tienOggiFino) setTimeout(scrollOggi,30);
+    },err=>{ clearTimeout(t); noteRef=null; $("notestato").textContent="Note salvate solo su questo dispositivo."; });
+  }catch(e){}
+})();
+
+/* ---------- Ricerca note ---------- */
+function cercaNote(){
+  const q=$("cerca").value.trim().toLowerCase(), box=$("risultati");
+  if(!q){ box.classList.remove("on"); box.innerHTML=""; return; }
+  const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const evid=t=>{ const i=t.toLowerCase().indexOf(q); if(i<0) return esc(t);
+    return esc(t.slice(0,i))+"<mark>"+esc(t.slice(i,i+q.length))+"</mark>"+esc(t.slice(i+q.length)); };
+  const trovate=Object.keys(note).filter(k=>note[k].toLowerCase().includes(q)).sort().reverse();
+  let h=`<div class="rt">${trovate.length?`${trovate.length} not${trovate.length===1?"a trovata":"e trovate"}`:"Nessuna nota trovata"}</div>`;
+  trovate.forEach(k=>{
+    const [y,m,d]=k.split("-").map(Number), w=new Date(y,m-1,d).getDay();
+    h+=`<div class="ri" data-vai="${k}"><div class="dt">${GIORNI[w]} ${d} ${MESI[m-1].toLowerCase()} ${y}</div><div class="tx">${evid(note[k])}</div></div>`;
+  });
+  box.innerHTML=h; box.classList.add("on");
+}
+$("cerca").addEventListener("input",cercaNote);
+$("cerca").addEventListener("keydown",e=>{ if(e.key==="Enter") e.preventDefault(); });
+$("risultati").addEventListener("click",e=>{
+  const el=e.target.closest("[data-vai]"); if(!el) return;
+  const k=el.dataset.vai, [y,m]=k.split("-").map(Number);
+  $("anno").value=y; $("mese").value=m; render();
+  const c=$("out").querySelector(`[data-k="${k}"]`);
+  if(c) c.scrollIntoView({behavior:"smooth",block:"center"});
+  apriNota(k);
+});
+
+/* ---------- Stampa A4 (PDF) ---------- */
+function caricaJsPDF(){
+  if(window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise((res,rej)=>{ const sc=document.createElement("script");
+    sc.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+    sc.onload=()=>res(window.jspdf.jsPDF); sc.onerror=rej; document.head.appendChild(sc); });
+}
+const pdfTxt=t=>String(t).replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...")
+  .replace(/→/g,">").replace(/↑/g,"").replace(/↓/g,"").replace(/[^\x00-\xFF]/g,"").replace(/[ \t]+/g," ").trim();
+const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const PC={ink:"#1f1d1a",muted:"#6f6a62",line:"#cfc6b4",red:"#c0281f",bg:"#f6f2ea",redbg:"#fbefed",
+  frutto:"#f5c4bc",radice:"#d4b08a",fiore:"#f4eaa6",foglia:"#cfe6c4",
+  "frutto-i":"#c62828","radice-i":"#7b4a1e","fiore-i":"#8a7608","foglia-i":"#3f7a32"};
+function pdfMoon(doc,cx,cy,r,q){
+  doc.setLineWidth(0.25); doc.setDrawColor(...rgb(PC.ink));
+  doc.setFillColor(...rgb(q===0?PC.ink:"#fff7cf")); doc.circle(cx,cy,r,"FD");
+  if(q===1||q===3){
+    const a0=q===1?90:-90, pts=[];
+    for(let a=a0;a<=a0+180;a+=10) pts.push([cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)]);
+    const rel=[]; for(let i=1;i<pts.length;i++) rel.push([pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]);
+    doc.setFillColor(...rgb(PC.ink)); doc.lines(rel,pts[0][0],pts[0][1],[1,1],"F",true);
+    doc.circle(cx,cy,r,"S");
+  }
+}
+function pdfMese(doc,Y,Mn){
+  const W=297,H=210,M=10, fest=festivi(Y), fasi=fasiMese(Y,Mn), B=bio?bioMese(Y,Mn):null;
+  const n=new Date(Y,Mn,0).getDate(), primo=(new Date(Y,Mn-1,1).getDay()+6)%7, rows=Math.ceil((primo+n)/7);
+  doc.setTextColor(...rgb(PC.ink)); doc.setFont("helvetica","bold"); doc.setFontSize(24);
+  doc.text(`${MESI[Mn-1]} ${Y}`,M,M+8);
+  doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(...rgb(PC.muted));
+  doc.text(bio?"Calendario con giorni biodinamici e fasi lunari":"Calendario con fasi lunari",W-M,M+8,{align:"right"});
+  const top=M+13, wc=8, cw=(W-2*M-wc)/7, hh=6, legH=bio?13:8, rh=(H-M-legH-top-hh)/rows;
+  // intestazione
+  doc.setFontSize(7); doc.setFont("helvetica","bold"); doc.setTextColor(...rgb(PC.muted));
+  doc.text("SETT",M+wc/2,top+4,{align:"center"});
+  ["LUNEDÌ","MARTEDÌ","MERCOLEDÌ","GIOVEDÌ","VENERDÌ","SABATO","DOMENICA"].forEach((g,i)=>{
+    doc.setTextColor(...rgb(i>=5?PC.red:PC.muted)); doc.text(g,M+wc+i*cw+cw/2,top+4,{align:"center"}); });
+  doc.setLineWidth(0.2);
+  for(let r=0;r<rows;r++){
+    const y=top+hh+r*rh, d0=new Date(Y,Mn-1,r*7-primo+1);
+    doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(...rgb(PC.muted));
+    doc.text(String(settimana(d0.getFullYear(),d0.getMonth()+1,d0.getDate())),M+wc/2,y+rh/2+1,{align:"center"});
+    for(let c=0;c<7;c++){
+      const x=M+wc+c*cw, d=r*7+c-primo+1;
+      doc.setDrawColor(...rgb(PC.line));
+      if(d<1||d>n){ doc.setFillColor(...rgb(PC.bg)); doc.rect(x,y,cw,rh,"FD"); continue; }
+      const w=new Date(Y,Mn-1,d).getDay(), fn=fest[Mn+"-"+d], f=fasi[d], isR=w===0||w===6||!!fn, b=B?B[d]:null;
+      const k=`${Y}-${String(Mn).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+      doc.setFillColor(...rgb(b?PC[b.elem]:(isR?PC.redbg:"#ffffff"))); doc.rect(x,y,cw,rh,"FD");
+      if(b&&fn){ doc.setDrawColor(...rgb(PC.red)); doc.setLineWidth(0.6); doc.rect(x+0.4,y+0.4,cw-0.8,rh-0.8,"S"); doc.setLineWidth(0.2); }
+      // numero
+      doc.setFont("helvetica","bold"); doc.setFontSize(15);
+      if(b&&isR){ doc.setFillColor(...rgb(PC.red)); doc.circle(x+5,y+4.8,3.7,"F"); doc.setTextColor(255,255,255); doc.text(String(d),x+5,y+6.4,{align:"center"}); }
+      else { doc.setTextColor(...rgb(isR?PC.red:PC.ink)); doc.text(String(d),x+1.8,y+6.6); }
+      doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(...rgb(isR&&!b?PC.red:PC.muted));
+      doc.text(GIORNI[w],x+1.8,y+11.2);
+      if(f){ pdfMoon(doc,x+cw-4,y+3.8,2.3,FASI.indexOf(FASI.find(z=>z.n===f.n)));
+        doc.setFontSize(5.5); doc.setTextColor(...rgb(PC.muted)); doc.text(f.ora,x+cw-1.5,y+9,{align:"right"}); }
+      let ly=y+14.2;
+      if(fn){ doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.setTextColor(...rgb(PC.red));
+        const L=doc.splitTextToSize(pdfTxt(fn),cw-3).slice(0,2); doc.text(L,x+1.8,ly); ly+=L.length*2.6; }
+      // righe biodinamiche dal basso
+      const basso=[];
+      if(b){
+        let e=ELEM[b.first[2]].n; b.cambi.forEach(z=>e+=` > ${ELEM[z.c[2]].n} ${z.ora}`);
+        const extra=[b.asc?"ascendente":"discendente"]; if(b.sfav) extra.push("! sconsigliato");
+        if(b.secco) extra.push("Vino secco"); if(b.friz) extra.push("Vino frizzante");
+        basso.push({t:extra.join(" · "),c:(b.secco||b.friz)?PC.red:PC.ink,bold:!!(b.secco||b.friz)});
+        basso.push({t:e,c:PC[b.first[2]+"-i"],bold:true});
+      }
+      let by=y+rh-1.8;
+      basso.forEach(z=>{ doc.setFont("helvetica",z.bold?"bold":"normal"); doc.setFontSize(5.8); doc.setTextColor(...rgb(z.c));
+        const L=doc.splitTextToSize(pdfTxt(z.t),cw-3); for(let i=L.length-1;i>=0;i--){ doc.text(L[i],x+1.8,by); by-=2.4; } });
+      // nota
+      if(note[k]){
+        doc.setFont("helvetica","italic"); doc.setFontSize(6.5); doc.setTextColor(...rgb(PC.ink));
+        let L=doc.splitTextToSize(pdfTxt(note[k]),cw-3); const max=Math.max(0,Math.floor((by-ly+1)/2.6));
+        if(L.length>max){ L=L.slice(0,max); if(max) L[max-1]=L[max-1].replace(/.{0,3}$/,"..."); }
+        if(L.length) doc.text(L,x+1.8,ly+0.6);
+      }
+    }
+  }
+  // legenda
+  let lx=M, ly2=H-M-legH+5;
+  doc.setFont("helvetica","normal"); doc.setFontSize(7.5);
+  [[0,"Luna nuova"],[1,"Primo quarto"],[2,"Luna piena"],[3,"Ultimo quarto"]].forEach(([q,t])=>{
+    pdfMoon(doc,lx+1.8,ly2-1,1.6,q); doc.setTextColor(...rgb(PC.ink)); doc.text(t,lx+4.5,ly2); lx+=doc.getTextWidth(t)+10; });
+  doc.setTextColor(...rgb(PC.red)); doc.text("In rosso: sabati, domeniche e festivi",lx,ly2);
+  if(bio){
+    lx=M; const ly3=ly2+5.5;
+    ["frutto","radice","fiore","foglia"].forEach(e=>{ doc.setFillColor(...rgb(PC[e])); doc.setDrawColor(...rgb(PC[e+"-i"]));
+      doc.rect(lx,ly3-2.8,4,3.4,"FD"); doc.setTextColor(...rgb(PC.ink)); const t=e==="frutto"?"Frutto/Seme":ELEM[e].n;
+      doc.text(t,lx+5.5,ly3); lx+=doc.getTextWidth(t)+11; });
+    doc.setTextColor(...rgb(PC.muted));
+    doc.text("ascendente/discendente = movimento della luna  ·  ! = nodo lunare o perigeo, sconsigliato  ·  Vino secco: travasi/imbottigliamento  ·  Vino frizzante: imbottigliamento",lx,ly3);
+  }
+}
+function pdfGuida(doc,Mn){
+  const W=297,M=12; let y=M+8;
+  doc.setTextColor(...rgb(PC.ink)); doc.setFont("helvetica","bold"); doc.setFontSize(18);
+  doc.text(`Cosa fare a ${MESI[Mn-1].toLowerCase()}`,M,y); y+=9;
+  const L=LAVORI[Mn], chiavi=["radice","foglia","fiore","frutto","orto",null,null,"vino"];
+  document.querySelectorAll("#guida .g").forEach((g,i)=>{
+    const k=chiavi[i];
+    doc.setFont("helvetica","bold"); doc.setFontSize(11.5); doc.setTextColor(...rgb(k&&PC[k+"-i"]?PC[k+"-i"]:PC.ink));
+    doc.text(pdfTxt(g.querySelector("h4").textContent),M,y); y+=5.2;
+    if(k==="orto"){
+      ["radice","foglia","fiore","frutto"].forEach(e=>{ const ot=ortiTesto(Mn,e); if(!ot) return;
+        doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(...rgb(PC[e+"-i"]));
+        const t=doc.splitTextToSize(pdfTxt(`Giorni ${ELEM[e].n}:`)+" "+pdfTxt(ot),W-2*M); doc.text(t,M,y); y+=t.length*4.2; });
+      y+=3.5; return;
+    }
+    if(k&&L){ doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(...rgb(PC.ink));
+      const t=doc.splitTextToSize(pdfTxt(`A ${MESI[Mn-1].toLowerCase()}: ${L[k]}`),W-2*M); doc.text(t,M,y); y+=t.length*4.2; }
+    const gen=g.querySelector(".gg")||g.querySelector("p");
+    doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...rgb(PC.muted));
+    const t=doc.splitTextToSize(pdfTxt(gen.innerText),W-2*M); doc.text(t,M,y); y+=t.length*3.8+3.5;
+  });
+}
+let stampaInCorso=false;
+$("stampa").onclick=async()=>{
+  if(stampaInCorso) return;
+  const Y=parseInt($("anno").value,10), Mn=parseInt($("mese").value,10); if(!Y) return;
+  stampaInCorso=true; $("stampa").disabled=true; toast("Preparo il PDF…");
+  try{
+    const dl=(typeof claude!=="undefined"&&claude.use)?await claude.use("downloads"):null;
+    if(!dl){ toast("Scaricamento non disponibile"); return; }
+    const jsPDF=await caricaJsPDF();
+    const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+    const mesi=Mn?[Mn]:[1,2,3,4,5,6,7,8,9,10,11,12];
+    mesi.forEach((m,i)=>{ if(i) doc.addPage("a4","landscape"); pdfMese(doc,Y,m); });
+    if(bio&&Mn){ doc.addPage("a4","landscape"); pdfGuida(doc,Mn); }
+    const nome=Mn?`Calendario ${MESI[Mn-1]} ${Y}.pdf`:`Calendario ${Y}.pdf`;
+    await dl.save({filename:nome,data:doc.output("blob")});
+    toast("✓ PDF pronto da stampare");
+  }catch(e){
+    if(e&&e.code==="declined") toast("Salvataggio annullato");
+    else if(e&&e.code==="rate_limited") toast("Attendi un attimo e riprova");
+    else toast("Non sono riuscito a creare il PDF. Riprova.");
+  }finally{ stampaInCorso=false; $("stampa").disabled=false; }
+};
+
+/* ---------- Ritorno su "oggi" quando si riapre l'app ---------- */
+let nascostoDa=null, giornoAperto=new Date().toDateString();
+function forseOggi(){
+  const cambiatoGiorno=new Date().toDateString()!==giornoAperto;
+  const assente=nascostoDa!==null&&(Date.now()-nascostoDa)>2*60*1000;
+  nascostoDa=null;
+  if(cambiatoGiorno||assente){
+    giornoAperto=new Date().toDateString();
+    if(!$("modal").classList.contains("on")){ $("cerca").value=""; cercaNote(); vaiOggi(); }
+  }
+}
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) nascostoDa=Date.now(); else forseOggi(); });
+window.addEventListener("pageshow",e=>{ if(e.persisted){ nascostoDa=nascostoDa??0; forseOggi(); } });
+window.addEventListener("focus",forseOggi);
+setInterval(()=>{ if(!document.hidden&&new Date().toDateString()!==giornoAperto) forseOggi(); },60000);
+
+vaiOggi();
+</script>
+</body>
+</html>

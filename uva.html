@@ -844,8 +844,8 @@ function vP(){
 }
 const attLinks=att=>(att||[]).map(f=>`<button type="button" class="tag att" data-a="viewAtt" data-id="${esc(f.id)}" data-n="${esc(f.name||"allegato")}" data-t="${esc(f.type||"")}" style="cursor:pointer;background:var(--bg)">${/^image/.test(f.type)?"🖼":"📄"} ${esc(f.name||"allegato")}</button>`).join("");
 async function viewAtt(id,name,type){let u="";open(`<h3>${esc(name)}</h3><p class="hint">Apro l'allegato…</p><div class="bar"><button class="btn ghost" data-a="close">Chiudi</button></div>`);const att0=sh.firstElementChild;try{u=URL.createObjectURL(await Ponte.blob(id))}catch(e){if(sh.contains(att0))sh.querySelector(".hint").textContent="Allegato non raggiungibile: controlla la connessione e che Google Drive sia collegato.";return}if(!sh.contains(att0)||!ov.classList.contains("open"))return;const img=/^image/.test(type),pdf=/pdf/.test(type)||/\.pdf$/i.test(name);
-  open(`<h3>${esc(name)}</h3>${img?`<img src="${u}" alt="${esc(name)}" style="width:100%;border-radius:10px;display:block;background:var(--card)">`:pdf?`<iframe src="${u}" title="${esc(name)}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:10px"></iframe>`:`<p class="hint">Anteprima non disponibile per questo tipo di file.</p>`}
-  <p class="hint" id="attMsg" style="margin:8px 0 0"></p><div class="bar"><button class="btn ghost" data-a="close">Chiudi</button><button class="btn" data-a="dlAtt" data-id="${esc(id)}" data-n="${esc(name)}">Scarica</button></div>`)}
+  open(`<h3>${esc(name)}</h3>${img?`<img src="${u}" alt="${esc(name)}" style="width:100%;border-radius:10px;display:block;background:var(--card)">`:pdf?`<div id="pdfBox" style="max-height:72vh;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card)"></div>`:`<p class="hint">Anteprima non disponibile per questo tipo di file.</p>`}
+  <p class="hint" id="attMsg" style="margin:8px 0 0"></p><div class="bar"><button class="btn ghost" data-a="close">Chiudi</button><button class="btn" data-a="dlAtt" data-id="${esc(id)}" data-n="${esc(name)}">Scarica</button></div>`);if(!img&&pdf&&window.showPdf)window.showPdf(sh.querySelector("#pdfBox"),u)}
 async function dlAtt(id,name){const m=sh.querySelector("#attMsg");try{const dl=window.claude?.use?await claude.use("downloads"):null;if(!dl){m.textContent="Download non disponibile qui.";return}
   m.textContent="Preparo il file…";const b=new Uint8Array(await(await Ponte.blob(id)).arrayBuffer());await dl.save({filename:name||"allegato",data:b});m.textContent="✓ File scaricato."}
   catch(e){m.textContent=e&&e.code==="declined"?"Download annullato.":"Download non riuscito."}}
@@ -1561,7 +1561,7 @@ $('iAtt').onchange=async()=>{const fs=[...$('iAtt').files];$('iAtt').value='';if
 $('attL').addEventListener('click',e=>{const x=e.target.closest('[data-ax]');if(x){ATT.splice(+x.dataset.ax,1);drawAtt()}});
 let VA=null,VU='';async function viewAtt(id,name,type){VA={id,name};$('vaT').textContent=name;$('vaM').textContent='';$('vaB').innerHTML='<p class="note">Apro l\'allegato…</p>';$('dlgAtt').showModal();
   try{if(VU)URL.revokeObjectURL(VU);VU=URL.createObjectURL(await Ponte.blob(id))}catch(e){$('vaB').innerHTML='<p class="note">Allegato non raggiungibile: controlla la connessione e che Google Drive sia collegato.</p>';return}
-  $('vaB').innerHTML=/^image/.test(type)?`<img src="${VU}" alt="" style="width:100%;border-radius:10px">`:/pdf/.test(type)||/\.pdf$/i.test(name)?`<iframe src="${VU}" title="allegato" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:10px"></iframe>`:'<p class="note">Anteprima non disponibile: usa Scarica.</p>'}
+  $('vaB').innerHTML=/^image/.test(type)?`<img src="${VU}" alt="" style="width:100%;border-radius:10px">`:/pdf/.test(type)||/\.pdf$/i.test(name)?`<div id="vaPdf" style="max-height:68vh;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card)"></div>`:'<p class="note">Anteprima non disponibile: usa Scarica.</p>';if($('vaPdf')&&window.showPdf)window.showPdf($('vaPdf'),VU)}
 $('vaC').onclick=()=>$('dlgAtt').close();
 $('vaD').onclick=async()=>{if(!VA)return;try{const dl=await claude.use('downloads');if(!dl){$('vaM').textContent='Download non disponibile qui.';return}$('vaM').textContent='Preparo il file…';await dl.save({filename:VA.name||'allegato',data:new Uint8Array(await(await Ponte.blob(VA.id)).arrayBuffer())});$('vaM').textContent='✓ File pronto.'}catch(e){$('vaM').textContent=e&&e.code==='declined'?'Download annullato.':'Download non riuscito.'}};
 document.addEventListener('click',e=>{const b=e.target.closest('#appV [data-att]');if(!b)return;e.stopPropagation();e.preventDefault();viewAtt(b.dataset.att,b.dataset.an,b.dataset.at)},true);
@@ -1817,6 +1817,17 @@ function show(s){document.getElementById('appU').hidden=s!=='U';document.getElem
 sh.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.s)});
 let s0='U';try{s0=sessionStorage.getItem('sez')||'U'}catch(e){}if(location.hash==='#vino')s0='V';if(s0!=='U')show(s0);
 }
+</script>
+<script>
+window.showPdf=async(box,src)=>{if(!box)return;box.innerHTML='<p style="margin:8px;font-size:14px;color:#6f5a63">Apro il PDF…</p>';
+  try{if(!window.pdfjsLib){await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+    const data=new Uint8Array(await (await fetch(src)).arrayBuffer());const pdf=await pdfjsLib.getDocument({data}).promise;
+    box.innerHTML='';const n=document.createElement('p');n.style.cssText='margin:2px 4px 8px;font-size:13px;color:#6f5a63';n.textContent=pdf.numPages+(pdf.numPages===1?' pagina':' pagine: scorri per vederle tutte');box.appendChild(n);
+    const W=Math.max(280,box.clientWidth-14),dpr=Math.min(2,window.devicePixelRatio||1);
+    for(let i=1;i<=pdf.numPages;i++){if(!box.isConnected)return;const pg=await pdf.getPage(i),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:W/v1.width*dpr});
+      const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.cssText='width:100%;display:block;margin:0 0 8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)';box.appendChild(c);
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
+  catch(e){box.innerHTML='<p style="margin:8px;font-size:14px;color:#6f5a63">Non riesco a mostrare il PDF qui: usa Scarica per aprirlo.</p>'}};
 </script>
 </body>
 </html>

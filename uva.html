@@ -697,6 +697,7 @@ navigator.storage?.persist?.().catch(()=>{});
       <label>Importo unit. €<input id="iU" inputmode="decimal" placeholder="0,00"></label></div>
     <span class="hint" id="iH" style="margin-top:-8px;text-align:right"></span>
     <label>Descrizione<textarea id="iX" rows="2" placeholder="es. cliente, note…"></textarea></label>
+    <div id="attRow"><span class="note" style="font-weight:600;color:var(--mute)">Allegati (fattura, scontrino, foto, PDF)</span><div id="attL" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"></div><label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--wine2);font-weight:700"><span style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)">📎 Aggiungi allegato</span><input type="file" id="iAtt" multiple accept="application/pdf,image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label><span class="note" id="attH"></span></div>
     <div><span class="note">Totale</span><div class="tot" id="iTot">0,00 €</div><span class="note" id="iTn"></span></div>
   </form>
   <div class="df"><button class="del" id="bDel">Elimina</button><span class="sp"></span><button id="bAn">Annulla</button><button class="p" id="bOk">Salva</button></div>
@@ -715,6 +716,7 @@ navigator.storage?.persist?.().catch(()=>{});
   <div class="df"><button class="del" id="dmDel">Elimina</button><span class="sp"></span><button id="dmAn">Annulla</button><button class="p" id="dmOk">Salva</button></div>
 </dialog>
 
+<dialog id="dlgAtt"><div class="dh"><h2 id="vaT" style="font-size:20px;overflow-wrap:anywhere">Allegato</h2></div><div class="db" id="vaB"></div><p class="note" id="vaM" style="padding:0 18px"></p><div class="df"><span class="sp"></span><button id="vaC">Chiudi</button><button class="p" id="vaD">Scarica</button></div></dialog>
 <dialog id="cf"><div class="db"><p id="cfT" style="margin:0;font-size:17px"></p></div>
   <div class="df"><span class="sp"></span><button id="cfN">No</button><button class="p" id="cfS">Sì</button></div></dialog>
 <div class="toast" id="toast"></div>
@@ -1399,7 +1401,7 @@ function render(){
 
 function rowH(x){const e=x.mov==='E';const [y,mo,g]=x.data.split('-');
     return `<li class="row" data-id="${esc(x.id)}"><div class="d"><b>${esc(g)}</b>${esc(MESI[+mo-1]?.slice(0,3)||'')} ${esc(y.slice(2))}</div>
-    <div><div class="t">${esc(x.tipo||'—')}${vLbl(x)?' · '+esc(vLbl(x)):''}</div>${!e&&(x.forn||x.chi)?`<div class="ds">${x.forn?esc(x.forn):''}${x.forn&&x.chi?' · ':''}${x.chi?'acquistato da '+esc(x.chi):''}</div>`:''}${!e&&x.car?`<div class="ds" style="color:var(--wine2);font-weight:600">solo a carico di ${esc(x.car)}</div>`:''}${x.qta?`<div class="ds">${esc(fmtN(x.qta))}${x.conf?' '+esc(x.conf):''} × ${esc(eur.format(x.unit))}${x.omaggio&&x.val?' · valore '+esc(eur.format(x.val)):''}</div>`:''}${e&&x.part?`<div class="ds">partita ${esc(x.part.replace('|',' '))}</div>`:''}${e&&x.cli?`<div class="ds">${x.omaggio?'omaggio a':'a'} ${esc(x.cli)}</div>`:''}${x.desc?`<div class="ds">${esc(x.desc)}</div>`:''}
+    <div><div class="t">${esc(x.tipo||'—')}${vLbl(x)?' · '+esc(vLbl(x)):''}</div>${!e&&(x.forn||x.chi)?`<div class="ds">${x.forn?esc(x.forn):''}${x.forn&&x.chi?' · ':''}${x.chi?'acquistato da '+esc(x.chi):''}</div>`:''}${!e&&x.car?`<div class="ds" style="color:var(--wine2);font-weight:600">solo a carico di ${esc(x.car)}</div>`:''}${x.qta?`<div class="ds">${esc(fmtN(x.qta))}${x.conf?' '+esc(x.conf):''} × ${esc(eur.format(x.unit))}${x.omaggio&&x.val?' · valore '+esc(eur.format(x.val)):''}</div>`:''}${e&&x.part?`<div class="ds">partita ${esc(x.part.replace('|',' '))}</div>`:''}${e&&x.cli?`<div class="ds">${x.omaggio?'omaggio a':'a'} ${esc(x.cli)}</div>`:''}${x.desc?`<div class="ds">${esc(x.desc)}</div>`:''}${(x.att||[]).length?`<div class="ds">${x.att.map(a=>`<button type="button" class="pg pay" data-att="${esc(a.id)}" data-an="${esc(a.name||'allegato')}" data-at="${esc(a.type||'')}" style="margin-right:4px">📎 ${esc(a.name||'allegato')}</button>`).join('')}</div>`:''}
     ${x.omaggio?'<span class="pg om">Omaggio</span>':!e?`<span class="pg pay">${esc(x.pag||'Pagato')}</span>`:`<button class="pg ${x.pagato?'si':'no'}" data-pg="${esc(x.id)}">${e?(x.pagato?'Incassato':'Da incassare'):(x.pagato?'Pagato':'Da pagare')}</button>`}</div>
     <div class="am ${e?'in':'out'}">${e?'+':'−'} ${esc(eur.format(x.tot))}${litri(x)?`<small>${esc(fL(litri(x)))} L</small>`:''}</div></li>`}
 
@@ -1492,7 +1494,7 @@ function open(m,mov){
   $('iCar').innerHTML='<option value="">Entrambi (a metà)</option>'+[...new Set([...CHI,'Simone'])].map(n=>`<option>${esc(n)}</option>`).join('');$('iCar').value=m?.car||'';if(m?.car&&$('iCar').value!==m.car){$('iCar').insertAdjacentHTML('beforeend',`<option>${esc(m.car)}</option>`);$('iCar').value=m.car}
   selNew('iK','iKn',[...new Set(MOV.filter(x=>x.cli).map(x=>x.cli))].sort((a,b)=>a.localeCompare(b,'it')),m?.cli||'','+ Nuovo nome…');
   {const l=[...new Set([...PAG,...(m?.pag&&!PAG.includes(m.pag)?[m.pag]:[])])];$('iP').innerHTML='<option value="">—</option>'+l.map(t=>`<option>${esc(t)}</option>`).join('');$('iP').value=m?(m.pag||''):(PAG[0]||'')}
-  $('iD').value=m?m.data:today();$('iX').value=m?m.desc:'';
+  $('iD').value=m?m.data:today();$('iX').value=m?m.desc:'';ATT=(m?.att||[]).map(a=>({...a}));drawAtt();
   $('iQ').value=m?fmtN(m.qta):'';$('iU').value=m&&m.unit?n2(m.unit):'';$('iH').textContent='';uAuto=!m;
   selNew('iF','iFn',FORN,m?(m.forn||''):'','+ Nuovo fornitore…');
   selNew('iW','iWn',CHI,m?(m.chi||''):(CHI[0]||''),'+ Altra persona…');
@@ -1546,12 +1548,23 @@ $('bOk').onclick=async()=>{
   const ve=fm.m==='E';
   const pick=async(id,inp,list)=>{if($(id).value!=='__new')return $(id).value;const n=$(inp).value.trim();if(n&&!list.includes(n)){list.push(n);try{await saveTipi()}catch(e){}}return n};
   let forn='',chi='';if(!ve){forn=await pick('iF','iFn',FORN);chi=await pick('iW','iWn',CHI)}
-  const m={id:edit?edit.id:newId(),data:d,mov:fm.m,tipo:$('iT').value,tv:ve?$('iV').value:'',pagato:ve?fm.o||fm.p:true,omaggio:ve&&fm.o,dep:ve?$('iDep').value:'',cli:ve?($('iK').value==='__new'?$('iKn').value.trim():$('iK').value):'',part:ve?$('iPa').value:'',car:ve?'':$('iCar').value,pag:ve?'':$('iP').value,forn,chi,desc:$('iX').value.trim(),qta:q,conf:ve?$('iC').value:'',unit:u,tot:fm.o?0:tot,val:fm.o?tot:0,ts:edit?.ts||Date.now()};
+  const m={id:edit?edit.id:newId(),data:d,mov:fm.m,tipo:$('iT').value,tv:ve?$('iV').value:'',pagato:ve?fm.o||fm.p:true,omaggio:ve&&fm.o,dep:ve?$('iDep').value:'',cli:ve?($('iK').value==='__new'?$('iKn').value.trim():$('iK').value):'',part:ve?$('iPa').value:'',car:ve?'':$('iCar').value,att:ATT.slice(),pag:ve?'':$('iP').value,forn,chi,desc:$('iX').value.trim(),qta:q,conf:ve?$('iC').value:'',unit:u,tot:fm.o?0:tot,val:fm.o?tot:0,ts:edit?.ts||Date.now()};
   $('dlg').close();
   try{await saveMov(m);toast('Salvato')}catch(e){toast('Non salvato: '+(e.code||'errore'))}};
 $('bDel').onclick=async()=>{if(!edit)return;const id=edit.id;$('dlg').close();
   if(await ask('Eliminare questo movimento?')){try{await delMov(id);toast('Eliminato')}catch(e){toast('Errore: '+(e.code||''))}}};
 $('bU').onclick=()=>open(null,'U');$('bE').onclick=()=>open(null,'E');
+let ATT=[],ASSETS=null,UPL=0;(async()=>{try{ASSETS=window.claude?.use?await claude.use('assets'):null}catch(e){ASSETS=null}})();
+function drawAtt(){$('attL').innerHTML=ATT.map((a,i)=>`<span class="chip"><button type="button" data-att="${esc(a.id)}" data-an="${esc(a.name)}" data-at="${esc(a.type||'')}" style="min-height:30px;border:0;background:none;color:var(--ink);padding:0 4px">📎 ${esc(a.name)}</button><button type="button" data-ax="${i}" aria-label="Togli">×</button></span>`).join('');$('attH').textContent=UPL?'Caricamento di '+UPL+' file…':''}
+$('iAtt').onchange=async()=>{const fs=[...$('iAtt').files];$('iAtt').value='';if(!ASSETS){toast('Caricamento allegati non disponibile qui');return}
+  for(const f of fs){if(f.size>20*1024*1024){toast(f.name+': troppo grande (max 20 MB)');continue}UPL++;drawAtt();try{const r=await ASSETS.upload(f);ATT.push({id:r.id,name:f.name,type:r.contentType||f.type})}catch(e){toast('Caricamento non riuscito: '+f.name)}UPL--;drawAtt()}};
+$('attL').addEventListener('click',e=>{const x=e.target.closest('[data-ax]');if(x){ATT.splice(+x.dataset.ax,1);drawAtt()}});
+let VA=null,VU='';async function viewAtt(id,name,type){VA={id,name};$('vaT').textContent=name;$('vaM').textContent='';$('vaB').innerHTML='<p class="note">Apro l\'allegato…</p>';$('dlgAtt').showModal();
+  try{if(VU)URL.revokeObjectURL(VU);VU=URL.createObjectURL(await Ponte.blob(id))}catch(e){$('vaB').innerHTML='<p class="note">Allegato non raggiungibile: controlla la connessione e che Google Drive sia collegato.</p>';return}
+  $('vaB').innerHTML=/^image/.test(type)?`<img src="${VU}" alt="" style="width:100%;border-radius:10px">`:/pdf/.test(type)||/\.pdf$/i.test(name)?`<iframe src="${VU}" title="allegato" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:10px"></iframe>`:'<p class="note">Anteprima non disponibile: usa Scarica.</p>'}
+$('vaC').onclick=()=>$('dlgAtt').close();
+$('vaD').onclick=async()=>{if(!VA)return;try{const dl=await claude.use('downloads');if(!dl){$('vaM').textContent='Download non disponibile qui.';return}$('vaM').textContent='Preparo il file…';await dl.save({filename:VA.name||'allegato',data:new Uint8Array(await(await Ponte.blob(VA.id)).arrayBuffer())});$('vaM').textContent='✓ File pronto.'}catch(e){$('vaM').textContent=e&&e.code==='declined'?'Download annullato.':'Download non riuscito.'}};
+document.addEventListener('click',e=>{const b=e.target.closest('#appV [data-att]');if(!b)return;e.stopPropagation();e.preventDefault();viewAtt(b.dataset.att,b.dataset.an,b.dataset.at)},true);
 $('lst').onclick=$('cL').onclick=async e=>{
   const pg=e.target.closest('[data-pg]');
   if(pg){e.stopPropagation();const m=MOV.find(x=>x.id===pg.dataset.pg);if(m){try{await saveMov({...m,pagato:!m.pagato})}catch(er){toast('Errore')}}return}

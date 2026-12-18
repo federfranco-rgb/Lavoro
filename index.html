@@ -281,8 +281,8 @@ td.r,th.r{text-align:right;white-space:nowrap}td.r{font-weight:700}
 #kpi .kg0{padding:0!important;border:0!important;background:none!important}#kpi .kg0 .kgh{display:none}
 #kpi .khero{min-height:72px;background:var(--card)}#kpi .khero b{font-size:28px}#kpi .khero .kn{font-size:17px}
 @media(max-width:600px){#kpi .kgl{grid-template-columns:1fr;gap:6px}#kpi .kgrp{padding:8px 8px 10px}#kpi .kgh{font-size:16px;margin-bottom:6px}#kpi .kb{min-height:52px;padding:8px 10px}#kpi .kb b{font-size:20px}#kpi .khero b{font-size:24px}}
-.cell{position:relative}.cell .cclip{position:absolute;top:2px;right:3px;font-size:11px;line-height:1}
-.clip{white-space:nowrap;font-weight:700;font-size:.95em}
+.cell{position:relative}.cell .cclip{position:absolute;bottom:3px;right:3px;font-size:13px;line-height:1;background:#ffd23f;border:1.5px solid #b5520f;border-radius:99px;padding:2px 3px}
+.clip{display:inline-flex;align-items:center;gap:2px;white-space:nowrap;font:800 15px/1 Barlow,system-ui,sans-serif;font-style:normal;color:#5a2a00;background:#ffd23f;border:1.5px solid #b5520f;border-radius:99px;padding:3px 8px;margin-left:6px;vertical-align:middle}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header class="top"><div class="row"><div><h1>LAVORO</h1><div class="sub" id="oggi"></div><span class="st" id="st">Caricamento…</span> <button class="gbtn" id="gbtn" hidden></button></div><div class="hb" id="hb"><button class="btn hw" id="addO">+ Ore di Lavoro / Noleggio Attrezzi</button><div class="hb2"><button class="btn p" id="addA">USCITE</button><button class="btn en" id="addE">ENTRATE</button></div></div></div>
 <nav class="tabs" id="tabs"><button data-v="cal" class="on">Calendario</button><button data-v="rep">Report</button><button data-v="lis">Elenchi</button><button data-v="cer">Cerca</button></nav></header>

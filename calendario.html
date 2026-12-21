@@ -187,6 +187,9 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .year .cell .rg{font-size:9px}
 .row .rgl{font-size:12.5px;margin-top:3px}
 .ris .ri .tp{font-size:11px;color:var(--muted);font-weight:400}
+#home{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;height:50px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:var(--paper);font-size:17px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.wrap{padding-bottom:96px!important}
+.toast{bottom:84px!important}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
@@ -469,6 +472,7 @@ navigator.storage?.persist?.().catch(()=>{});
 
 </div>
 
+<button type="button" id="home" aria-label="Home: calendario di oggi">🏠 Home</button>
 <div class="toast" id="toast">✓ Impostazioni salvate</div>
 <div class="modal" id="modal">
   <div class="sheet" role="dialog" aria-modal="true">
@@ -1174,6 +1178,13 @@ function renderRegali(){
   $("rlista").innerHTML=h;
 }
 // schede
+function vaiHome(){
+  if($("gmodal").classList.contains("on")) chiudiRegalo();
+  if($("modal").classList.contains("on")) chiudiNota();
+  if($("cerca").value){ $("cerca").value=""; cercaNote(); }
+  mostraTab("cal"); vaiOggi();
+}
+$("home").onclick=vaiHome;
 function mostraTab(t){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   $("tab-cal").hidden=t!=="cal"; $("tab-reg").hidden=t!=="reg";

@@ -21,10 +21,31 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{max-width:980px;margin:0 auto;padding:16px 14px 60px}
 header h1{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:28px;margin:4px 0 14px;letter-spacing:-.5px}
-.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px}
-.controls label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.controls{display:flex;flex-direction:column;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px}
+.crow{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.controls .lab{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.controls .lab input,.controls .lab select{width:100%}
+.controls .grow{flex:1 1 0;min-width:0}
+.controls .half{flex:1 1 0;min-width:0}
+.controls .seg.half{display:flex}.controls .seg.half button{flex:1;padding:0 6px}
+.navg{display:flex;gap:6px}.navg #oggi{flex:1}
+.crow{flex-wrap:nowrap}
+[hidden]{display:none!important}
+.gform>*{flex-shrink:0}
+.gverso button{height:42px}
+#gtit2{text-transform:none}
+.ris .ri .dt{text-transform:none!important}
+.controls input,.controls select,.controls button{font-size:16px}
+.controls input,.controls select,.controls button,.controls .seg{height:44px;box-sizing:border-box}
+.controls button{padding:0 14px;white-space:nowrap}
+.controls select{padding:0 10px}
+.controls input{padding:0 12px}
+.controls .lab:first-child{flex:0 0 96px}
+.controls #prev,.controls #next{width:44px;padding:0;font-size:20px}
+.controls .seg button{height:42px}
 input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
 input[type=number]{width:92px}
+.controls input[type=number]{width:100%}
 button{cursor:pointer;background:var(--paper)}
 button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}
 .nav{display:flex;gap:6px;margin-left:auto}
@@ -136,10 +157,41 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .navbot{display:flex;justify-content:space-between;gap:12px;grid-column:1/-1}
 .navbot button{flex:1;padding:14px 12px;font-size:16px;font-weight:600;border-radius:14px}
 .navbot button:last-child{text-align:right}
+.tabs{display:flex;gap:6px;margin:0 0 12px}
+.tabs button{flex:1;height:44px;font-weight:600;border-radius:12px;background:var(--paper)}
+.tabs button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.seg.grow{display:flex}.seg.grow button{flex:1}
+.rsum{margin:12px 2px 6px;font-size:13px;color:var(--muted)}
+.rlista{display:flex;flex-direction:column;gap:8px}
+.rcard{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+.rcard .rt1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.rcard .rp{font-weight:600;font-size:16px}
+.rcard .rc{font-size:14px;white-space:nowrap}
+.rcard .rr{margin-top:2px;font-size:15px}
+.rcard .rm{margin-top:6px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rcard .rn{margin-top:6px;font-size:13px;color:var(--muted);font-style:italic;white-space:pre-wrap}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-size:11.5px;color:var(--ink)}
+.badge.ric{background:#e6eefb;border-color:#b8c8e8}
+.rlet{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:18px;margin:10px 2px 0;color:var(--muted)}
+.vuoto{padding:24px;text-align:center;color:var(--muted);background:var(--paper);border:1px dashed var(--line);border-radius:14px}
+.gform{display:flex;flex-direction:column;gap:9px;max-height:58vh;overflow:auto;padding:2px}
+.gform label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.gform input,.gform select,.gform textarea{font-size:16px;width:100%;box-sizing:border-box}
+.gform textarea{min-height:70px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px}
+.gverso{display:flex}.gverso button{flex:1}
+.mreg{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.mreg:empty{display:none}
+.mreg .ri2{font-size:13.5px;padding:8px 10px;background:var(--bg);border-radius:10px;cursor:pointer}
+.cell .rg{position:absolute;bottom:3px;right:4px;font-size:12px}
+.bio .cell .rg{bottom:auto;top:22px;right:4px}
+.year .cell .rg{font-size:9px}
+.row .rgl{font-size:12.5px;margin-top:3px}
+.ris .ri .tp{font-size:11px;color:var(--muted);font-weight:400}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
 .modal.on{display:flex}
+#gmodal{z-index:55}
 .sheet{background:var(--paper);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2)}
 @media (min-width:600px){.modal{align-items:center}.sheet{border-radius:18px}}
 .sheet h3{font-family:Fraunces,Georgia,serif;margin:0 0 4px;font-size:21px;text-transform:capitalize}
@@ -163,8 +215,8 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 </style>
 <script>
 const APP={key:'calendario',name:'Calendario',clientId:'',altriCid:()=>{try{return localStorage.getItem('lavoro_cid')||localStorage.getItem('uvaevino_cid')||''}catch(e){return''}},
-formOpen:()=>!!document.querySelector('#modal.on'),
-descr:(p,v)=>p.endsWith('/impostazioni')?'Impostazioni del calendario':'Nota del '+p.split('/').pop().split('-').reverse().join('/')+(v?.testo?': '+v.testo.slice(0,200):'')};
+formOpen:()=>!!document.querySelector('#modal.on,#gmodal.on'),
+descr:(p,v)=>p.endsWith('/impostazioni')?'Impostazioni del calendario':p.includes('/regalo-')?'Regalo del '+String(v?.data||'').split('-').reverse().join('/')+': '+[v?.persona,v?.regalo].filter(Boolean).join(' — '):'Nota del '+p.split('/').pop().split('-').reverse().join('/')+(v?.testo?': '+v.testo.slice(0,200):'')};
 // ===== PONTE GOOGLE DRIVE =====
 // Fornisce alle app le stesse funzioni che avevano in Claude (dati, allegati, download) salvando tutto nel Google Drive dell'utente.
 (()=>{
@@ -293,29 +345,42 @@ navigator.storage?.persist?.().catch(()=>{});
 <li>In <b>URI di reindirizzamento autorizzati</b> premi <b>Aggiungi URI</b>, incolla questo indirizzo e salva. Lascia anche quello di LAVORO.<input id="guri" readonly aria-label="Indirizzo da copiare"><button type="button" id="gcopy">Copia indirizzo</button></li>
 <li>Controlla o incolla qui lo stesso <b>ID client</b> usato per LAVORO.<input id="gcid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="esempio: 1234-abcd.apps.googleusercontent.com" aria-label="ID client"></li></ol>
 <button type="button" class="p" id="gsave">Salva e accedi con Google</button><p class="gerr" id="gerr"></p></div>
-<h3>Backup completo</h3><p>Contiene tutte le note e le impostazioni.</p><div class="r"><button type="button" id="gexp">Esporta backup</button><label class="gl">Importa backup<input type="file" id="gimp" accept=".json,application/json" hidden></label></div><p id="gmsg" role="status"></p>
+<h3>Backup completo</h3><p>Contiene tutte le note, i regali e le impostazioni.</p><div class="r"><button type="button" id="gexp">Esporta backup</button><label class="gl">Importa backup<input type="file" id="gimp" accept=".json,application/json" hidden></label></div><p id="gmsg" role="status"></p>
 <div class="r"><button type="button" id="gout">Scollega questo dispositivo</button><button type="button" class="p" id="gclose">Chiudi</button></div></dialog>
 <dialog id="gfile" class="gd"><h2>File pronto</h2><p id="gfileN"></p><div class="r"><button type="button" id="gfileX">Annulla</button><button type="button" class="p" id="gfileS">Apri o salva</button></div></dialog>
 <div class="wrap">
 <header><h1>Calendario</h1></header>
+<div class="tabs" id="tabs">
+  <button type="button" data-tab="cal" class="on">📅 Calendario</button>
+  <button type="button" data-tab="reg">🎁 Regali</button>
+</div>
+<div id="tab-cal">
 
 <form class="controls" id="f">
-  <label>Anno<input type="number" id="anno" min="1600" max="2400" required></label>
-  <label>Mese<select id="mese">
-    <option value="0">Tutto l'anno</option>
-  </select></label>
-  <button class="primary" type="submit">Mostra</button>
-  <div class="seg" id="vista">
-    <button type="button" data-v="griglia" class="on">Griglia</button>
-    <button type="button" data-v="lista">Lista</button>
+  <div class="crow">
+    <label class="lab">Anno<input type="number" id="anno" min="1600" max="2400" required inputmode="numeric"></label>
+    <label class="lab grow">Mese<select id="mese">
+      <option value="0">Tutto l'anno</option>
+    </select></label>
+    <button class="primary" type="submit">Mostra</button>
   </div>
-  <button type="button" id="biobtn">🌱 Biodinamico</button>
-  <button type="button" id="stampa">🖨 Stampa A4</button>
-  <div class="nav">
-    <button type="button" id="prev" aria-label="Precedente">‹</button>
-    <button type="button" id="oggi">Oggi</button>
-    <input type="search" id="cerca" placeholder="🔍 Cerca nelle note" autocomplete="off" style="width:170px">
-    <button type="button" id="next" aria-label="Successivo">›</button>
+  <div class="crow">
+    <div class="seg half" id="vista">
+      <button type="button" data-v="griglia" class="on">Griglia</button>
+      <button type="button" data-v="lista">Lista</button>
+    </div>
+    <button type="button" id="biobtn" class="half">🌱 Biodinamico</button>
+  </div>
+  <div class="crow">
+    <div class="half navg">
+      <button type="button" id="prev" aria-label="Precedente">‹</button>
+      <button type="button" id="oggi">Oggi</button>
+      <button type="button" id="next" aria-label="Successivo">›</button>
+    </div>
+    <button type="button" id="stampa" class="half">🖨 Stampa A4</button>
+  </div>
+  <div class="crow">
+    <input type="search" id="cerca" class="grow" placeholder="🔍 Cerca note e regali nel mese o anno scelto" autocomplete="off">
   </div>
 </form>
 
@@ -350,9 +415,8 @@ navigator.storage?.persist?.().catch(()=>{});
     <button type="button" id="ps">Salva</button>
     <button type="button" id="pc">Togli</button>
   </div>
-  <div class="note">Viene segnata in rosso come festivo locale.</div>
+  <div class="note">Viene segnata in rosso come festivo locale. Resta salvata con le altre impostazioni.</div>
 </details>
-<div class="toast" id="toast">✓ Impostazioni salvate</div>
 <details class="guida" id="guida" open>
   <summary id="gtit">🌱 Cosa fare nei vari giorni</summary>
   <div class="g"><h4><span class="t-radice">🥕 Giorni Radice</span></h4>
@@ -375,26 +439,80 @@ navigator.storage?.persist?.().catch(()=>{});
     <b>🥂 Vino frizzante:</b> imbottigliare in luna crescente, nei giorni Frutto o Fiore, fuori dai giorni sconsigliati: favorisce la ripresa della fermentazione e la presa di spuma.<br>
     Evitare i giorni Radice e Foglia. Sono indicazioni della tradizione contadina e biodinamica.</p></div>
 </details>
+<div class="note" id="notestato">Tocca un giorno per scrivere una nota.</div>
+<div class="note">Festività nazionali italiane (incluso il 4 ottobre, San Francesco, dal 2026). Fasi lunari calcolate con gli algoritmi di J. Meeus, ora italiana.</div>
+<div class="note">Giorni biodinamici: posizione della Luna nelle costellazioni astronomiche (metodo di Maria Thun, usato anche dal calendario Biolca). Il colore del giorno è quello prevalente; i cambi di segno sono indicati con l'ora indicativa. Gli orari possono differire di qualche ora dal calendario stampato, che usa confini delle costellazioni leggermente diversi.</div>
+</div><!-- /tab-cal -->
+<div id="tab-reg" hidden>
+  <div class="controls">
+    <div class="crow">
+      <button type="button" class="primary grow" id="rnuovo">＋ Nuovo regalo</button>
+    </div>
+    <div class="crow">
+      <input type="search" id="rcerca" class="grow" placeholder="🔍 Cerca persona, regalo o nota" autocomplete="off">
+    </div>
+    <div class="crow">
+      <label class="lab grow">Anno<select id="ranno"></select></label>
+      <label class="lab grow">Occasione<select id="rocc"></select></label>
+    </div>
+    <div class="crow">
+      <div class="seg grow" id="rverso">
+        <button type="button" data-v="" class="on">Tutti</button>
+        <button type="button" data-v="fatto">Fatti</button>
+        <button type="button" data-v="ricevuto">Ricevuti</button>
+      </div>
+    </div>
+  </div>
+  <div class="rsum" id="rsum"></div>
+  <div id="rlista" class="rlista"></div>
+</div>
+
+</div>
+
+<div class="toast" id="toast">✓ Impostazioni salvate</div>
 <div class="modal" id="modal">
   <div class="sheet" role="dialog" aria-modal="true">
     <h3 id="mtit"></h3>
     <div class="sub" id="msub"></div>
     <div class="orto" id="morto"></div>
+    <div id="mreg" class="mreg"></div>
     <textarea id="mtxt" placeholder="Scrivi una nota per questo giorno…"></textarea>
     <div class="err" id="merr"></div>
     <div class="btns">
       <button type="button" id="mdel">Elimina</button>
+      <button type="button" id="mregalo">🎁 Regalo</button>
       <span class="sp"></span>
       <button type="button" id="mann">Annulla</button>
       <button type="button" class="primary" id="msav">Salva</button>
     </div>
   </div>
 </div>
-<div class="note" id="notestato">Tocca un giorno per scrivere una nota.</div>
-<div class="note">Festività nazionali italiane (incluso il 4 ottobre, San Francesco, dal 2026). Fasi lunari calcolate con gli algoritmi di J. Meeus, ora italiana.</div>
-<div class="note">Giorni biodinamici: posizione della Luna nelle costellazioni astronomiche (metodo di Maria Thun, usato anche dal calendario Biolca). Il colore del giorno è quello prevalente; i cambi di segno sono indicati con l'ora indicativa. Gli orari possono differire di qualche ora dal calendario stampato, che usa confini delle costellazioni leggermente diversi.</div>
+<div class="modal" id="gmodal">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h3 id="gtit2">Nuovo regalo</h3>
+    <div class="gform">
+      <label>Data<input type="date" id="gdata"></label>
+      <label>Occasione<select id="gocc"></select></label>
+      <label id="galtro-l" hidden>Quale occasione<input type="text" id="galtro" placeholder="es. Pensionamento"></label>
+      <div class="seg gverso" id="gverso">
+        <button type="button" data-v="fatto" class="on">🎁 Fatto (dato)</button>
+        <button type="button" data-v="ricevuto">📥 Ricevuto</button>
+      </div>
+      <label><span id="gpers-l">A chi</span><input type="text" id="gpers" placeholder="Nome della persona" list="gpersone"></label>
+      <datalist id="gpersone"></datalist>
+      <label>Regalo<input type="text" id="greg" placeholder="es. Sciarpa di lana"></label>
+      <label>Costo (€)<input type="number" id="gcosto" min="0" step="0.01" inputmode="decimal" placeholder="facoltativo"></label>
+      <label>Note<textarea id="gnote" placeholder="Negozio, taglia, idee per la prossima volta…"></textarea></label>
+    </div>
+    <div class="err" id="gerr"></div>
+    <div class="btns">
+      <button type="button" id="gdel">Elimina</button>
+      <span class="sp"></span>
+      <button type="button" id="gann">Annulla</button>
+      <button type="button" class="primary" id="gsav">Salva</button>
+    </div>
+  </div>
 </div>
-
 <script>
 const MESI=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
 const GIORNI=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
@@ -765,7 +883,7 @@ function renderMese(Y,Mn,fest,compatto){
       const r=(w===0||w===6||fn)?" r":"";
       h+=`<div data-k="${nk(d)}" class="row${r}${fn?" hol":""}${isOggi(d)?" today":""}${w===1&&d>1?" wk":""}${ec(d)}">
         <div class="n">${d}</div>
-        <div><div class="dn">${GIORNI[w]}${(w===1||d===1)?` <span class="wl">· sett. ${settimana(Y,Mn,d)}</span>`:""}</div>${fn?`<div class="h">${fn}</div>`:""}${bioRiga(d)}${note[nk(d)]?`<div class="nt">📝 ${esc(note[nk(d)])}</div>`:""}</div>
+        <div><div class="dn">${GIORNI[w]}${(w===1||d===1)?` <span class="wl">· sett. ${settimana(Y,Mn,d)}</span>`:""}</div>${fn?`<div class="h">${fn}</div>`:""}${bioRiga(d)}${note[nk(d)]?`<div class="nt">📝 ${esc(note[nk(d)])}</div>`:""}${regaliDel(nk(d)).map(g=>`<div class="rgl">🎁 ${esc(g.verso==="ricevuto"?"Da "+g.persona:g.persona)}: ${esc(g.regalo||"")} <span style="color:var(--muted)">(${esc(occNome(g))})</span></div>`).join("")}</div>
         <div class="m">${f?`${f.i} ${f.n}<br>ore ${f.ora}`:""}</div></div>`;
     }
     h+=`</div>`;
@@ -782,7 +900,7 @@ function renderMese(Y,Mn,fest,compatto){
       const r=(w===0||w===6||fn)?" r":"";
       h+=`<div data-k="${nk(d)}" class="cell${r}${fn?" hol":""}${isOggi(d)?" today":""}${ec(d)}" title="${GIORNI[w]} ${d} ${MESI[Mn-1]}${fn?" – "+fn:""}${f?" – "+f.n+" ore "+f.ora:""}${bioTitle(d)}">
         <span class="n">${d}</span><span class="d">${GIORNI_BREVI[w]}</span>
-        ${f?`<span class="m">${f.i}</span>`:""}${fn?`<span class="h">${fn}</span>`:""}${note[nk(d)]?`<span class="nt">${esc(note[nk(d)])}</span><span class="nd">📝</span>`:""}${bioCella(d)}</div>`;
+        ${f?`<span class="m">${f.i}</span>`:""}${fn?`<span class="h">${fn}</span>`:""}${note[nk(d)]?`<span class="nt">${esc(note[nk(d)])}</span><span class="nd">📝</span>`:""}${regaliDel(nk(d)).length?`<span class="rg">🎁</span>`:""}${bioCella(d)}</div>`;
     }
     h+=`</div>`;
     if(!compatto){
@@ -815,6 +933,7 @@ function render(){
   $("biolegend").classList.toggle("on",bio);
   $("guida").classList.toggle("on",bio);
   aggiornaGuida(Mn);
+  if(typeof cercaNote==="function"&&$("cerca").value.trim()) cercaNote();
   $("biobtn").classList.toggle("on",bio);
 }
 
@@ -890,6 +1009,7 @@ function apriNota(k){
     if(b.sfav) mo="⚠︎ Giorno sconsigliato per semine e trapianti";
     else { const ot=ortiTesto(m,b.elem); mo=`${ELEM[b.elem].i} Giorno ${ELEM[b.elem].n}`+(ot?` — 🌱 ${ot}`:""); } }
   $("morto").textContent=mo; $("morto").style.display=mo?"block":"none";
+  $("mreg").innerHTML=regaliDel(k).map(g=>`<div class="ri2" data-greg="${g.id}">🎁 <b>${escH(g.verso==="ricevuto"?"Da "+g.persona:g.persona)}</b>: ${escH(g.regalo||"")} · ${escH(occNome(g))}</div>`).join("");
   $("mtxt").value=note[k]||""; $("merr").textContent="";
   $("mdel").style.visibility=note[k]?"visible":"hidden";
   $("modal").classList.add("on");
@@ -920,7 +1040,7 @@ $("msav").onclick=()=>salvaNota($("mtxt").value);
 $("mdel").onclick=()=>salvaNota("");
 $("mann").onclick=chiudiNota;
 $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") chiudiNota(); });
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") chiudiNota(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if($("gmodal").classList.contains("on")) chiudiRegalo(); else chiudiNota(); } });
 
 (async()=>{
   try{
@@ -931,10 +1051,11 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape") chiudiNota(); });
     noteRef=db.collection("data/users/"+id);
     const t=setTimeout(()=>{ $("notestato").textContent="Le note salvate non sono ancora raggiungibili: controlla la connessione."; },10000);
     noteRef.onSnapshot(snap=>{
-      const n={}; snap.docs.forEach(d=>{ const x=d.data(); if(!x) return;
+      const n={}, rg={}; snap.docs.forEach(d=>{ const x=d.data(); if(!x) return;
         if(d.id==="impostazioni"){ applicaImpostazioni(x); return; }
+        if(d.id.startsWith("regalo-")&&typeof x.data==="string"){ rg[d.id]={...x,id:d.id}; return; }
         if(/^\d{4}-\d{2}-\d{2}$/.test(d.id)&&typeof x.testo==="string") n[d.id]=x.testo; });
-      note=n;
+      note=n; regali=rg; indicizzaRegali(); renderRegali();
       if(!snap.metadata.fromCache){ clearTimeout(t); $("notestato").textContent="Tocca un giorno per scrivere una nota. Con Google Drive collegato le ritrovi su tutti i tuoi dispositivi."; }
       render(); cercaNote();
       if(Date.now()<tienOggiFino) setTimeout(scrollOggi,30);
@@ -942,24 +1063,150 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape") chiudiNota(); });
   }catch(e){}
 })();
 
-/* ---------- Ricerca note ---------- */
+/* ---------- Regali ---------- */
+const OCCASIONI=["Natale","Compleanno","Onomastico","Anniversario","Matrimonio","Battesimo","Prima Comunione","Cresima","Laurea","Pasqua","San Valentino","Festa della mamma","Festa del papà","Altro"];
+let regali={}, regPerData={};
+try{ regali=JSON.parse(localStorage.getItem("cal_regali")||"{}")||{}; }catch(e){ regali={}; }
+const escH=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const occNome=g=>g.occasione==="Altro"?(g.altro||"Altro"):(g.occasione||"");
+function indicizzaRegali(){
+  regPerData={};
+  Object.values(regali).forEach(g=>{ (regPerData[g.data]=regPerData[g.data]||[]).push(g); });
+  Object.values(regPerData).forEach(l=>l.sort((a,b)=>(a.persona||"").localeCompare(b.persona||"","it")));
+  const pers=[...new Set(Object.values(regali).map(g=>g.persona).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"it"));
+  $("gpersone").innerHTML=pers.map(p=>`<option value="${escH(p)}">`).join("");
+}
+function regaliDel(k){ return regPerData[k]||[]; }
+indicizzaRegali();
+OCCASIONI.forEach(o=>{ $("gocc").insertAdjacentHTML("beforeend",`<option>${o}</option>`); });
+$("gocc").addEventListener("change",()=>{ $("galtro-l").hidden=$("gocc").value!=="Altro"; });
+function setGverso(v){ document.querySelectorAll("#gverso button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  $("gpers-l").textContent=v==="ricevuto"?"Da chi":"A chi"; }
+document.querySelectorAll("#gverso button").forEach(b=>b.onclick=()=>setGverso(b.dataset.v));
+let regaloId=null;
+function apriRegalo(id,dataPref){
+  const g=id?regali[id]:null; regaloId=g?id:null;
+  const oggi=new Date(), oggiK=`${oggi.getFullYear()}-${String(oggi.getMonth()+1).padStart(2,"0")}-${String(oggi.getDate()).padStart(2,"0")}`;
+  const dk=g?g.data:(dataPref||oggiK);
+  $("gtit2").textContent=g?"Modifica regalo":"Nuovo regalo";
+  $("gdata").value=dk;
+  $("gocc").value=g?g.occasione:(dk.slice(5,7)==="12"?"Natale":"Compleanno");
+  $("galtro").value=g?(g.altro||""):""; $("galtro-l").hidden=$("gocc").value!=="Altro";
+  setGverso(g?g.verso:"fatto");
+  $("gpers").value=g?g.persona||"":""; $("greg").value=g?g.regalo||"":"";
+  $("gcosto").value=g&&g.costo!=null?g.costo:""; $("gnote").value=g?g.note||"":"";
+  $("gerr").textContent=""; $("gdel").style.visibility=g?"visible":"hidden";
+  $("gmodal").classList.add("on");
+}
+function chiudiRegalo(){ $("gmodal").classList.remove("on"); regaloId=null; }
+function salvaLocaleRegali(){ if(!noteRef){ try{ localStorage.setItem("cal_regali",JSON.stringify(regali)); }catch(e){} } }
+async function salvaRegalo(){
+  const persona=$("gpers").value.trim(), regalo=$("greg").value.trim(), data=$("gdata").value;
+  if(!data){ $("gerr").textContent="Inserisci la data."; return; }
+  if(!persona&&!regalo){ $("gerr").textContent="Scrivi almeno la persona o il regalo."; return; }
+  const c=$("gcosto").value.trim();
+  const obj={tipo:"regalo",data,occasione:$("gocc").value,altro:$("gocc").value==="Altro"?$("galtro").value.trim():"",
+    verso:document.querySelector("#gverso button.on").dataset.v,persona,regalo,costo:c===""?null:Math.round(parseFloat(c.replace(",","."))*100)/100,
+    note:$("gnote").value.trim(),agg:Date.now()};
+  if(obj.costo!=null&&isNaN(obj.costo)) obj.costo=null;
+  const id=regaloId||("regalo-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  $("gsav").disabled=true; $("gerr").textContent="";
+  try{
+    if(noteRef) await noteRef.doc(id).set(obj);
+    regali[id]={...obj,id}; salvaLocaleRegali(); indicizzaRegali();
+    chiudiRegalo(); render(); renderRegali(); cercaNote();
+    if($("modal").classList.contains("on")&&notaKey) apriNota(notaKey);
+    toast("✓ Regalo salvato");
+  }catch(e){ $("gerr").textContent="Non sono riuscito a salvare. Riprova tra poco."; }
+  finally{ $("gsav").disabled=false; }
+}
+async function eliminaRegalo(){
+  if(!regaloId) return;
+  const id=regaloId;
+  if($("gdel").dataset.conf!=="1"){ $("gdel").dataset.conf="1"; $("gdel").textContent="Conferma elimina"; setTimeout(()=>{ $("gdel").dataset.conf=""; $("gdel").textContent="Elimina"; },3000); return; }
+  $("gdel").dataset.conf=""; $("gdel").textContent="Elimina";
+  try{
+    if(noteRef) await noteRef.doc(id).delete();
+    delete regali[id]; salvaLocaleRegali(); indicizzaRegali();
+    chiudiRegalo(); render(); renderRegali(); cercaNote();
+    if($("modal").classList.contains("on")&&notaKey) apriNota(notaKey);
+    toast("Regalo eliminato");
+  }catch(e){ $("gerr").textContent="Non sono riuscito a eliminare. Riprova tra poco."; }
+}
+$("gsav").onclick=salvaRegalo; $("gdel").onclick=eliminaRegalo; $("gann").onclick=chiudiRegalo;
+$("gmodal").addEventListener("click",e=>{ if(e.target.id==="gmodal") chiudiRegalo(); });
+$("mreg").addEventListener("click",e=>{ const el=e.target.closest("[data-greg]"); if(el) apriRegalo(el.dataset.greg); });
+$("mregalo").onclick=()=>{ if(notaKey) apriRegalo(null,notaKey); };
+
+// elenco e filtri
+let rverso="";
+document.querySelectorAll("#rverso button").forEach(b=>b.onclick=()=>{ rverso=b.dataset.v;
+  document.querySelectorAll("#rverso button").forEach(x=>x.classList.toggle("on",x===b)); renderRegali(); });
+$("rocc").innerHTML=`<option value="">Tutte</option>`+OCCASIONI.map(o=>`<option>${o}</option>`).join("");
+["rcerca","ranno","rocc"].forEach(id=>$(id).addEventListener(id==="rcerca"?"input":"change",renderRegali));
+$("rnuovo").onclick=()=>apriRegalo(null);
+$("rlista").addEventListener("click",e=>{ const el=e.target.closest("[data-greg]"); if(el) apriRegalo(el.dataset.greg); });
+const euro=n=>n.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+function renderRegali(){
+  const tutti=Object.values(regali);
+  const anni=[...new Set(tutti.map(g=>g.data.slice(0,4)))].sort().reverse();
+  const selA=$("ranno").value;
+  $("ranno").innerHTML=`<option value="">Tutti</option>`+anni.map(a=>`<option ${a===selA?"selected":""}>${a}</option>`).join("");
+  const q=$("rcerca").value.trim().toLowerCase(), A=$("ranno").value, O=$("rocc").value;
+  const l=tutti.filter(g=>(!A||g.data.startsWith(A))&&(!O||g.occasione===O)&&(!rverso||g.verso===rverso)
+      &&(!q||[g.persona,g.regalo,g.note,occNome(g)].join(" ").toLowerCase().includes(q)))
+    .sort((a,b)=>(a.persona||"").localeCompare(b.persona||"","it",{sensitivity:"base"})||b.data.localeCompare(a.data));
+  const spesa=l.filter(g=>g.verso!=="ricevuto"&&g.costo!=null).reduce((t,g)=>t+g.costo,0);
+  $("rsum").textContent=tutti.length?`${l.length} regal${l.length===1?"o":"i"} in ordine alfabetico${spesa?` · spesa ${euro(spesa)}`:""}`:"";
+  if(!tutti.length){ $("rlista").innerHTML=`<div class="vuoto">Nessun regalo registrato.<br>Premi <b>＋ Nuovo regalo</b> per iniziare.</div>`; return; }
+  if(!l.length){ $("rlista").innerHTML=`<div class="vuoto">Nessun regalo trovato con questi filtri.</div>`; return; }
+  let h="", let0="";
+  l.forEach(g=>{
+    const iniz=((g.persona||"?")[0]||"?").toUpperCase();
+    if(iniz!==let0){ h+=`<div class="rlet">${escH(iniz)}</div>`; let0=iniz; }
+    const [y,m,d]=g.data.split("-").map(Number);
+    h+=`<div class="rcard" data-greg="${g.id}">
+      <div class="rt1"><span class="rp">${escH(g.persona||"—")}</span>${g.costo!=null?`<span class="rc">${euro(g.costo)}</span>`:""}</div>
+      <div class="rr">${escH(g.regalo||"")}</div>
+      <div class="rm"><span class="badge">${escH(occNome(g))}</span><span>${d} ${MESI[m-1].toLowerCase()} ${y}</span>${g.verso==="ricevuto"?`<span class="badge ric">📥 Ricevuto</span>`:""}</div>
+      ${g.note?`<div class="rn">${escH(g.note)}</div>`:""}</div>`;
+  });
+  $("rlista").innerHTML=h;
+}
+// schede
+function mostraTab(t){
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  $("tab-cal").hidden=t!=="cal"; $("tab-reg").hidden=t!=="reg";
+  if(t==="reg") renderRegali();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>mostraTab(b.dataset.tab));
+renderRegali();
+
+/* ---------- Ricerca (note e regali) nel mese/anno scelto ---------- */
 function cercaNote(){
   const q=$("cerca").value.trim().toLowerCase(), box=$("risultati");
   if(!q){ box.classList.remove("on"); box.innerHTML=""; return; }
-  const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const evid=t=>{ const i=t.toLowerCase().indexOf(q); if(i<0) return esc(t);
+  const Y=parseInt($("anno").value,10), Mn=parseInt($("mese").value,10);
+  const pref=Mn?`${Y}-${String(Mn).padStart(2,"0")}-`:`${Y}-`;
+  const ambito=Mn?`${MESI[Mn-1].toLowerCase()} ${Y}`:`tutto il ${Y}`;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const evid=t=>{ t=String(t); const i=t.toLowerCase().indexOf(q); if(i<0) return esc(t);
     return esc(t.slice(0,i))+"<mark>"+esc(t.slice(i,i+q.length))+"</mark>"+esc(t.slice(i+q.length)); };
-  const trovate=Object.keys(note).filter(k=>note[k].toLowerCase().includes(q)).sort().reverse();
-  let h=`<div class="rt">${trovate.length?`${trovate.length} not${trovate.length===1?"a trovata":"e trovate"}`:"Nessuna nota trovata"}</div>`;
-  trovate.forEach(k=>{
-    const [y,m,d]=k.split("-").map(Number), w=new Date(y,m-1,d).getDay();
-    h+=`<div class="ri" data-vai="${k}"><div class="dt">${GIORNI[w]} ${d} ${MESI[m-1].toLowerCase()} ${y}</div><div class="tx">${evid(note[k])}</div></div>`;
-  });
-  box.innerHTML=h; box.classList.add("on");
+  const dataTxt=k=>{ const [y,m,d]=k.split("-").map(Number); return `${GIORNI[new Date(y,m-1,d).getDay()]} ${d} ${MESI[m-1].toLowerCase()} ${y}`; };
+  const res=[];
+  Object.keys(note).filter(k=>k.startsWith(pref)&&note[k].toLowerCase().includes(q))
+    .forEach(k=>res.push({ord:note[k],k,html:`<div class="ri" data-vai="${k}"><div class="dt">${evid(note[k])}</div><div class="tx">📝 Nota · ${dataTxt(k)}</div></div>`}));
+  Object.values(regali).filter(g=>g.data.startsWith(pref)&&[g.persona,g.regalo,g.note,occNome(g)].join(" ").toLowerCase().includes(q))
+    .forEach(g=>res.push({ord:g.persona||g.regalo||"",k:g.data,html:`<div class="ri" data-greg="${g.id}"><div class="dt">${evid(g.persona||"")} — ${evid(g.regalo||"")}</div><div class="tx">🎁 ${g.verso==="ricevuto"?"Ricevuto":"Regalo"} · ${esc(occNome(g))} · ${dataTxt(g.data)}</div></div>`}));
+  res.sort((a,b)=>a.ord.localeCompare(b.ord,"it",{sensitivity:"base"})||a.k.localeCompare(b.k));
+  box.innerHTML=`<div class="rt">${res.length?`${res.length} risultat${res.length===1?"o":"i"} in ${ambito}, in ordine alfabetico`:`Nessun risultato in ${ambito}`}</div>`+res.map(r=>r.html).join("");
+  box.classList.add("on");
 }
 $("cerca").addEventListener("input",cercaNote);
 $("cerca").addEventListener("keydown",e=>{ if(e.key==="Enter") e.preventDefault(); });
 $("risultati").addEventListener("click",e=>{
+  const gr=e.target.closest("[data-greg]"); if(gr){ apriRegalo(gr.dataset.greg); return; }
   const el=e.target.closest("[data-vai]"); if(!el) return;
   const k=el.dataset.vai, [y,m]=k.split("-").map(Number);
   $("anno").value=y; $("mese").value=m; render();
@@ -1118,7 +1365,7 @@ function forseOggi(){
   nascostoDa=null;
   if(cambiatoGiorno||assente){
     giornoAperto=new Date().toDateString();
-    if(!$("modal").classList.contains("on")){ $("cerca").value=""; cercaNote(); vaiOggi(); }
+    if(!$("modal").classList.contains("on")&&!$("gmodal").classList.contains("on")){ $("cerca").value=""; cercaNote(); vaiOggi(); }
   }
 }
 document.addEventListener("visibilitychange",()=>{ if(document.hidden) nascostoDa=Date.now(); else forseOggi(); });

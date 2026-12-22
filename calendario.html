@@ -190,6 +190,26 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 #home{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;height:50px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:var(--paper);font-size:17px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .wrap{padding-bottom:96px!important}
 .toast{bottom:84px!important}
+.gatt{border-top:1px solid var(--line);padding-top:8px}
+.glab{font-size:12px;color:var(--muted);margin-bottom:6px}
+.attl{display:flex;flex-wrap:wrap;gap:8px}
+.attl:empty{display:none}
+.ath{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--line);cursor:pointer}
+.ath img{width:100%;height:100%;object-fit:cover;display:block}
+.ath.pdf{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;line-height:1.2;padding:4px;word-break:break-all}
+.ath .rm{position:absolute;top:3px;right:3px;width:24px;height:24px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:13px;line-height:24px}
+.attb{display:flex;gap:6px;margin-top:8px}
+.abtn{flex:1;display:flex!important;align-items:center;justify-content:center;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)!important;font-size:14px!important;font-weight:600;cursor:pointer;flex-direction:row!important}
+.attmsg{font-size:12px;color:var(--muted);margin-top:4px;min-height:1em}
+.rth{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.rth .ath{width:54px;height:54px}
+#vmodal{z-index:60;align-items:center;background:rgba(0,0,0,.85)}
+.viewer{width:100%;max-width:900px;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px}
+.viewer img{max-width:100%;max-height:78vh;border-radius:8px;background:#fff}
+.vpdf{background:#fff;color:#1f1d1a;border-radius:12px;padding:30px 20px;text-align:center;font-size:16px;min-width:240px}
+.vbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.vbar a{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:10px;background:#fff;color:#1f1d1a;text-decoration:none;font-weight:600}
+.vbar button{height:44px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
@@ -472,6 +492,13 @@ navigator.storage?.persist?.().catch(()=>{});
 
 </div>
 
+<div class="modal" id="vmodal">
+  <div class="viewer">
+    <img id="vimg" alt="">
+    <div id="vpdf" class="vpdf"></div>
+    <div class="vbar"><a id="vopen" target="_blank" rel="noopener">Apri a schermo intero</a><button type="button" id="vclose" class="primary">Chiudi</button></div>
+  </div>
+</div>
 <button type="button" id="home" aria-label="Home: calendario di oggi">🏠 Home</button>
 <div class="toast" id="toast">✓ Impostazioni salvate</div>
 <div class="modal" id="modal">
@@ -507,6 +534,15 @@ navigator.storage?.persist?.().catch(()=>{});
       <label>Regalo<input type="text" id="greg" placeholder="es. Sciarpa di lana"></label>
       <label>Costo (€)<input type="number" id="gcosto" min="0" step="0.01" inputmode="decimal" placeholder="facoltativo"></label>
       <label>Note<textarea id="gnote" placeholder="Negozio, taglia, idee per la prossima volta…"></textarea></label>
+      <div class="gatt"><div class="glab">Foto e documenti (scontrino, biglietto…)</div>
+        <div id="gattl" class="attl"></div>
+        <div class="attb">
+          <label class="abtn">📷 Scatta<input type="file" id="gfcam" accept="image/*" capture="environment" hidden></label>
+          <label class="abtn">🖼 Libreria<input type="file" id="gflib" accept="image/*" multiple hidden></label>
+          <label class="abtn">📄 File<input type="file" id="gffile" accept="image/*,application/pdf,.pdf" multiple hidden></label>
+        </div>
+        <div id="gattmsg" class="attmsg" role="status"></div>
+      </div>
     </div>
     <div class="err" id="gerr"></div>
     <div class="btns">
@@ -887,7 +923,7 @@ function renderMese(Y,Mn,fest,compatto){
       const r=(w===0||w===6||fn)?" r":"";
       h+=`<div data-k="${nk(d)}" class="row${r}${fn?" hol":""}${isOggi(d)?" today":""}${w===1&&d>1?" wk":""}${ec(d)}">
         <div class="n">${d}</div>
-        <div><div class="dn">${GIORNI[w]}${(w===1||d===1)?` <span class="wl">· sett. ${settimana(Y,Mn,d)}</span>`:""}</div>${fn?`<div class="h">${fn}</div>`:""}${bioRiga(d)}${note[nk(d)]?`<div class="nt">📝 ${esc(note[nk(d)])}</div>`:""}${regaliDel(nk(d)).map(g=>`<div class="rgl">🎁 ${esc(g.verso==="ricevuto"?"Da "+g.persona:g.persona)}: ${esc(g.regalo||"")} <span style="color:var(--muted)">(${esc(occNome(g))})</span></div>`).join("")}</div>
+        <div><div class="dn">${GIORNI[w]}${(w===1||d===1)?` <span class="wl">· sett. ${settimana(Y,Mn,d)}</span>`:""}</div>${fn?`<div class="h">${fn}</div>`:""}${bioRiga(d)}${note[nk(d)]?`<div class="nt">📝 ${esc(note[nk(d)])}</div>`:""}${regaliDel(nk(d)).map(g=>`<div class="rgl">🎁 ${esc(g.verso==="ricevuto"?"Da "+g.persona:g.persona)}: ${esc(g.regalo||"")} <span style="color:var(--muted)">(${esc(occNome(g))})</span>${g.att&&g.att.length?" 📎":""}</div>`).join("")}</div>
         <div class="m">${f?`${f.i} ${f.n}<br>ore ${f.ora}`:""}</div></div>`;
     }
     h+=`</div>`;
@@ -1044,7 +1080,7 @@ $("msav").onclick=()=>salvaNota($("mtxt").value);
 $("mdel").onclick=()=>salvaNota("");
 $("mann").onclick=chiudiNota;
 $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") chiudiNota(); });
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if($("gmodal").classList.contains("on")) chiudiRegalo(); else chiudiNota(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if($("vmodal").classList.contains("on")){ $("vmodal").classList.remove("on"); return; } if($("gmodal").classList.contains("on")) chiudiRegalo(); else chiudiNota(); } });
 
 (async()=>{
   try{
@@ -1066,6 +1102,74 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if($("gmodal").cl
     },err=>{ clearTimeout(t); noteRef=null; $("notestato").textContent="Note salvate solo su questo dispositivo."; });
   }catch(e){}
 })();
+
+/* ---------- Allegati (foto e documenti) ---------- */
+let assetsNS=null, gAtt=[], nuoviAtt=[], rimossiAtt=[];
+async function getAssets(){ if(assetsNS) return assetsNS; try{ if(typeof claude==="undefined"||!claude.use) return null; assetsNS=await claude.use("assets"); }catch(e){ assetsNS=null; } return assetsNS; }
+const urlCache={};
+async function attUrl(a){
+  if(urlCache[a.id]) return urlCache[a.id];
+  let u; if(window.Ponte&&Ponte.blob) u=URL.createObjectURL(await Ponte.blob(a.id)); else u="/_blob/"+a.id;
+  return urlCache[a.id]=u;
+}
+function fillAtt(root){ root.querySelectorAll("img[data-att]:not([src])").forEach(async im=>{ try{ im.src=await attUrl({id:im.dataset.att}); }catch(e){ im.replaceWith(Object.assign(document.createElement("span"),{textContent:"non disponibile"})); } }); }
+const isImg=a=>String(a.type||"").startsWith("image/");
+function attThumb(a,extra){ return isImg(a)?`<div class="ath" ${extra}><img data-att="${escH(a.id)}" alt="">`:`<div class="ath pdf" ${extra}><span>📄<br>${escH((a.name||"documento").slice(0,28))}</span>`; }
+async function comprimi(f){
+  if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type)&&!/\.(heic|heif)$/i.test(f.name||"")) return f;
+  try{
+    const bmp=await createImageBitmap(f), M=1600, k=Math.min(1,M/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.82)); if(!b) return f;
+    return new File([b],(f.name||"foto").replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"});
+  }catch(e){ return f; }
+}
+function drawGAtt(){
+  $("gattl").innerHTML=gAtt.map((a,i)=>attThumb(a,`data-av="${i}"`)+`<button type="button" class="rm" data-rm="${i}" aria-label="Togli">✕</button></div>`).join("");
+  fillAtt($("gattl"));
+}
+async function aggiungiFile(list){
+  const files=[...list]; if(!files.length) return;
+  const as=await getAssets(), m=t=>$("gattmsg").textContent=t;
+  if(!as){ m("Qui non è possibile allegare file."); return; }
+  for(const f0 of files){
+    const pdf=f0.type==="application/pdf"||/\.pdf$/i.test(f0.name||"");
+    if(!pdf&&!String(f0.type).startsWith("image/")&&!/\.(heic|heif)$/i.test(f0.name||"")){ m("Puoi allegare foto o PDF."); continue; }
+    m(`Carico ${f0.name||"la foto"}…`);
+    try{
+      const f=pdf?f0:await comprimi(f0), type=pdf?"application/pdf":(f.type||"image/jpeg");
+      const r=await as.upload(f,{type});
+      gAtt.push({id:r.id,name:f.name||(pdf?"documento.pdf":"foto.jpg"),type:r.contentType||type}); nuoviAtt.push(r.id);
+      if(r.url&&!window.Ponte) urlCache[r.id]=r.url;
+      drawGAtt(); m("");
+    }catch(e){
+      const c=e&&e.code;
+      m(c==="too_large"?"File troppo grande (massimo 20 MB).":c==="unsupported_type"?"Tipo di file non accettato: usa una foto o un PDF.":c==="quota_or_state"?"Spazio per gli allegati esaurito.":"Non sono riuscito a caricare il file. Riprova.");
+    }
+  }
+}
+["gfcam","gflib","gffile"].forEach(id=>$(id).addEventListener("change",async e=>{ const fl=e.target.files; await aggiungiFile(fl); e.target.value=""; }));
+$("gattl").addEventListener("click",async e=>{
+  const rm=e.target.closest("[data-rm]");
+  if(rm){ const i=+rm.dataset.rm, a=gAtt[i]; gAtt.splice(i,1);
+    if(nuoviAtt.includes(a.id)){ nuoviAtt=nuoviAtt.filter(x=>x!==a.id); const as=await getAssets(); if(as&&as.delete) as.delete(a.id).catch(()=>{}); }
+    else rimossiAtt.push(a.id);
+    drawGAtt(); return; }
+  const av=e.target.closest("[data-av]"); if(av) apriAllegato(gAtt[+av.dataset.av]);
+});
+async function apriAllegato(a){
+  try{
+    const u=await attUrl(a);
+    if(isImg(a)){ $("vimg").src=u; $("vimg").hidden=false; $("vpdf").hidden=true; }
+    else { $("vimg").hidden=true; $("vimg").removeAttribute("src"); $("vpdf").hidden=false; $("vpdf").textContent="📄 "+(a.name||"Documento"); }
+    $("vopen").href=u; $("vopen").textContent=isImg(a)?"Apri a schermo intero":"Apri il documento";
+    $("vmodal").classList.add("on");
+  }catch(e){ toast("Allegato non disponibile in questo momento"); }
+}
+$("vclose").onclick=()=>$("vmodal").classList.remove("on");
+$("vmodal").addEventListener("click",e=>{ if(e.target.id==="vmodal") $("vmodal").classList.remove("on"); });
+async function eliminaAsset(ids){ const as=await getAssets(); if(as&&as.delete) ids.forEach(id=>as.delete(id).catch(()=>{})); }
 
 /* ---------- Regali ---------- */
 const OCCASIONI=["Natale","Compleanno","Onomastico","Anniversario","Matrimonio","Battesimo","Prima Comunione","Cresima","Laurea","Pasqua","San Valentino","Festa della mamma","Festa del papà","Altro"];
@@ -1100,9 +1204,10 @@ function apriRegalo(id,dataPref){
   $("gpers").value=g?g.persona||"":""; $("greg").value=g?g.regalo||"":"";
   $("gcosto").value=g&&g.costo!=null?g.costo:""; $("gnote").value=g?g.note||"":"";
   $("gerr").textContent=""; $("gdel").style.visibility=g?"visible":"hidden";
+  gAtt=g&&Array.isArray(g.att)?g.att.map(a=>({...a})):[]; nuoviAtt=[]; rimossiAtt=[]; $("gattmsg").textContent=""; drawGAtt();
   $("gmodal").classList.add("on");
 }
-function chiudiRegalo(){ $("gmodal").classList.remove("on"); regaloId=null; }
+function chiudiRegalo(){ if(nuoviAtt.length){ eliminaAsset(nuoviAtt); nuoviAtt=[]; } $("gmodal").classList.remove("on"); regaloId=null; }
 function salvaLocaleRegali(){ if(!noteRef){ try{ localStorage.setItem("cal_regali",JSON.stringify(regali)); }catch(e){} } }
 async function salvaRegalo(){
   const persona=$("gpers").value.trim(), regalo=$("greg").value.trim(), data=$("gdata").value;
@@ -1111,13 +1216,14 @@ async function salvaRegalo(){
   const c=$("gcosto").value.trim();
   const obj={tipo:"regalo",data,occasione:$("gocc").value,altro:$("gocc").value==="Altro"?$("galtro").value.trim():"",
     verso:document.querySelector("#gverso button.on").dataset.v,persona,regalo,costo:c===""?null:Math.round(parseFloat(c.replace(",","."))*100)/100,
-    note:$("gnote").value.trim(),agg:Date.now()};
+    note:$("gnote").value.trim(),att:gAtt.map(a=>({id:a.id,name:a.name,type:a.type})),agg:Date.now()};
   if(obj.costo!=null&&isNaN(obj.costo)) obj.costo=null;
   const id=regaloId||("regalo-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
   $("gsav").disabled=true; $("gerr").textContent="";
   try{
     if(noteRef) await noteRef.doc(id).set(obj);
     regali[id]={...obj,id}; salvaLocaleRegali(); indicizzaRegali();
+    nuoviAtt=[]; if(rimossiAtt.length){ eliminaAsset(rimossiAtt); rimossiAtt=[]; }
     chiudiRegalo(); render(); renderRegali(); cercaNote();
     if($("modal").classList.contains("on")&&notaKey) apriNota(notaKey);
     toast("✓ Regalo salvato");
@@ -1131,7 +1237,8 @@ async function eliminaRegalo(){
   $("gdel").dataset.conf=""; $("gdel").textContent="Elimina";
   try{
     if(noteRef) await noteRef.doc(id).delete();
-    delete regali[id]; salvaLocaleRegali(); indicizzaRegali();
+    const vecchi=(regali[id]&&regali[id].att||[]).map(a=>a.id).concat(nuoviAtt); nuoviAtt=[];
+    delete regali[id]; eliminaAsset(vecchi); salvaLocaleRegali(); indicizzaRegali();
     chiudiRegalo(); render(); renderRegali(); cercaNote();
     if($("modal").classList.contains("on")&&notaKey) apriNota(notaKey);
     toast("Regalo eliminato");
@@ -1149,7 +1256,9 @@ document.querySelectorAll("#rverso button").forEach(b=>b.onclick=()=>{ rverso=b.
 $("rocc").innerHTML=`<option value="">Tutte</option>`+OCCASIONI.map(o=>`<option>${o}</option>`).join("");
 ["rcerca","ranno","rocc"].forEach(id=>$(id).addEventListener(id==="rcerca"?"input":"change",renderRegali));
 $("rnuovo").onclick=()=>apriRegalo(null);
-$("rlista").addEventListener("click",e=>{ const el=e.target.closest("[data-greg]"); if(el) apriRegalo(el.dataset.greg); });
+$("rlista").addEventListener("click",e=>{
+  const av=e.target.closest("[data-attv]"); if(av){ const [gid,i]=av.dataset.attv.split("|"); const g=regali[gid]; if(g&&g.att&&g.att[+i]) apriAllegato(g.att[+i]); return; }
+  const el=e.target.closest("[data-greg]"); if(el) apriRegalo(el.dataset.greg); });
 const euro=n=>n.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
 function renderRegali(){
   const tutti=Object.values(regali);
@@ -1173,9 +1282,10 @@ function renderRegali(){
       <div class="rt1"><span class="rp">${escH(g.persona||"—")}</span>${g.costo!=null?`<span class="rc">${euro(g.costo)}</span>`:""}</div>
       <div class="rr">${escH(g.regalo||"")}</div>
       <div class="rm"><span class="badge">${escH(occNome(g))}</span><span>${d} ${MESI[m-1].toLowerCase()} ${y}</span>${g.verso==="ricevuto"?`<span class="badge ric">📥 Ricevuto</span>`:""}</div>
-      ${g.note?`<div class="rn">${escH(g.note)}</div>`:""}</div>`;
+      ${g.note?`<div class="rn">${escH(g.note)}</div>`:""}
+      ${(g.att&&g.att.length)?`<div class="rth">${g.att.map((a,i)=>attThumb(a,`data-attv="${g.id}|${i}"`)+"</div>").join("")}</div>`:""}</div>`;
   });
-  $("rlista").innerHTML=h;
+  $("rlista").innerHTML=h; fillAtt($("rlista"));
 }
 // schede
 function vaiHome(){
@@ -1209,7 +1319,7 @@ function cercaNote(){
   Object.keys(note).filter(k=>k.startsWith(pref)&&note[k].toLowerCase().includes(q))
     .forEach(k=>res.push({ord:note[k],k,html:`<div class="ri" data-vai="${k}"><div class="dt">${evid(note[k])}</div><div class="tx">📝 Nota · ${dataTxt(k)}</div></div>`}));
   Object.values(regali).filter(g=>g.data.startsWith(pref)&&[g.persona,g.regalo,g.note,occNome(g)].join(" ").toLowerCase().includes(q))
-    .forEach(g=>res.push({ord:g.persona||g.regalo||"",k:g.data,html:`<div class="ri" data-greg="${g.id}"><div class="dt">${evid(g.persona||"")} — ${evid(g.regalo||"")}</div><div class="tx">🎁 ${g.verso==="ricevuto"?"Ricevuto":"Regalo"} · ${esc(occNome(g))} · ${dataTxt(g.data)}</div></div>`}));
+    .forEach(g=>res.push({ord:g.persona||g.regalo||"",k:g.data,html:`<div class="ri" data-greg="${g.id}"><div class="dt">${evid(g.persona||"")} — ${evid(g.regalo||"")}</div><div class="tx">🎁 ${g.verso==="ricevuto"?"Ricevuto":"Regalo"} · ${esc(occNome(g))} · ${dataTxt(g.data)}${g.att&&g.att.length?" · 📎 "+g.att.length:""}</div></div>`}));
   res.sort((a,b)=>a.ord.localeCompare(b.ord,"it",{sensitivity:"base"})||a.k.localeCompare(b.k));
   box.innerHTML=`<div class="rt">${res.length?`${res.length} risultat${res.length===1?"o":"i"} in ${ambito}, in ordine alfabetico`:`Nessun risultato in ${ambito}`}</div>`+res.map(r=>r.html).join("");
   box.classList.add("on");

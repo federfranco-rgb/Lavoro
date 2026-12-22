@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario</title>
-<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2026-12-22b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -210,6 +210,8 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .vbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .vbar a{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:10px;background:#fff;color:#1f1d1a;text-decoration:none;font-weight:600}
 .vbar button{height:44px}
+#nuovaver{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#3f7a32;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);font-weight:600;font-size:15px}
+#nuovaver button{height:40px;background:#fff;color:#1f1d1a;border:0;font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
@@ -499,6 +501,7 @@ navigator.storage?.persist?.().catch(()=>{});
     <div class="vbar"><a id="vopen" target="_blank" rel="noopener">Apri a schermo intero</a><button type="button" id="vclose" class="primary">Chiudi</button></div>
   </div>
 </div>
+<div id="nuovaver" hidden><span>È disponibile una versione aggiornata</span><button type="button" id="aggiorna">Aggiorna</button></div>
 <button type="button" id="home" aria-label="Home: calendario di oggi">🏠 Home</button>
 <div class="toast" id="toast">✓ Impostazioni salvate</div>
 <div class="modal" id="modal">
@@ -1295,6 +1298,23 @@ function vaiHome(){
   mostraTab("cal"); vaiOggi();
 }
 $("home").onclick=vaiHome;
+/* ---------- Controllo aggiornamenti dell'app ---------- */
+const VERSIONE=(document.querySelector('meta[name="app-versione"]')||{}).content||"";
+let verControllata=0;
+async function controllaVersione(){
+  if(Date.now()-verControllata<60000) return; verControllata=Date.now();
+  try{
+    const r=await fetch(location.pathname,{cache:"reload"}); if(!r.ok) return;
+    const m=(await r.text()).match(/name="app-versione" content="([^"]+)"/);
+    if(m&&VERSIONE&&m[1]!==VERSIONE) $("nuovaver").hidden=false;
+  }catch(e){}
+}
+$("aggiorna").onclick=()=>{
+  if($("modal").classList.contains("on")||$("gmodal").classList.contains("on")){ toast("Prima salva o chiudi la scheda aperta"); return; }
+  location.reload();
+};
+setTimeout(controllaVersione,4000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(controllaVersione,1500); });
 function mostraTab(t){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   $("tab-cal").hidden=t!=="cal"; $("tab-reg").hidden=t!=="reg";

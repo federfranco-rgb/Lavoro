@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario</title>
-<meta name="app-versione" content="2026-12-22b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2026-12-22c"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -212,6 +212,8 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .vbar button{height:44px}
 #nuovaver{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#3f7a32;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);font-weight:600;font-size:15px}
 #nuovaver button{height:40px;background:#fff;color:#1f1d1a;border:0;font-weight:700}
+.rsum .tot{font-weight:700;color:#1f1d1a;background:#ffe45c;padding:3px 8px;border-radius:6px;font-size:15px;white-space:nowrap}
+.rcard .rc{font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
@@ -1262,7 +1264,8 @@ $("rnuovo").onclick=()=>apriRegalo(null);
 $("rlista").addEventListener("click",e=>{
   const av=e.target.closest("[data-attv]"); if(av){ const [gid,i]=av.dataset.attv.split("|"); const g=regali[gid]; if(g&&g.att&&g.att[+i]) apriAllegato(g.att[+i]); return; }
   const el=e.target.closest("[data-greg]"); if(el) apriRegalo(el.dataset.greg); });
-const euro=n=>n.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+const euro=n=>{ const neg=n<0, c=Math.round(Math.abs(n)*100), i=Math.floor(c/100), d=String(c%100).padStart(2,"0");
+  return (neg?"−":"")+String(i).replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+d+" €"; };
 function renderRegali(){
   const tutti=Object.values(regali);
   const anni=[...new Set(tutti.map(g=>g.data.slice(0,4)))].sort().reverse();
@@ -1273,7 +1276,7 @@ function renderRegali(){
       &&(!q||[g.persona,g.regalo,g.note,occNome(g)].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>(a.persona||"").localeCompare(b.persona||"","it",{sensitivity:"base"})||b.data.localeCompare(a.data));
   const spesa=l.filter(g=>g.verso!=="ricevuto"&&g.costo!=null).reduce((t,g)=>t+g.costo,0);
-  $("rsum").textContent=tutti.length?`${l.length} regal${l.length===1?"o":"i"} in ordine alfabetico${spesa?` · spesa ${euro(spesa)}`:""}`:"";
+  $("rsum").innerHTML=tutti.length?`${l.length} regal${l.length===1?"o":"i"} in ordine alfabetico${spesa?` · <span class="tot">Totale spesa: ${euro(spesa)}</span>`:""}`:"";
   if(!tutti.length){ $("rlista").innerHTML=`<div class="vuoto">Nessun regalo registrato.<br>Premi <b>＋ Nuovo regalo</b> per iniziare.</div>`; return; }
   if(!l.length){ $("rlista").innerHTML=`<div class="vuoto">Nessun regalo trovato con questi filtri.</div>`; return; }
   let h="", let0="";

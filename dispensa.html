@@ -484,7 +484,7 @@ const card=r=>`<article class="rc">${tile(r)}<button class="open" data-open="${e
 const opts=(a,s)=>a.map(v=>`<option${v===s?' selected':''}>${esc(v)}</option>`).join('');
 
 function home(){
-  const R=recs();if(!R.length){V.innerHTML=mode==='wait'?'':`<div class="empty"><h2>Inserisci la tua prima ricetta</h2><p>Scrivila a mano oppure importala dal Ricettario di Claude.</p><button class="btn" id="first">Inserisci una ricetta</button></div>`;if($('first'))$('first').onclick=()=>go('form');return}
+  const R=recs();if(!R.length){V.innerHTML=mode==='wait'?'':`<div class="empty"><h2>Inserisci la tua prima ricetta</h2><p>Fotografala, prendila dalla galleria o da un file, oppure scrivila a mano.</p><button class="btn" id="first">Inserisci una ricetta</button></div>`;if($('first'))$('first').onclick=()=>go('form');return}
   const used=[...new Set([...cats(),...R.map(r=>r.cat)])].filter(c=>c&&R.some(r=>r.cat===c));
   if(hcat&&hcat!=='*'&&!used.includes(hcat))hcat='';
   const L=R.filter(r=>!hcat||(hcat==='*'?r.fav:r.cat===hcat));
@@ -507,7 +507,7 @@ const FI=['name','cat','resa','um','prep','cook','rip','cons','diff','ing','step
 function form(id){
   const old=id?S['r_'+id]:null;if(id&&!old)return go('home');
   const d0=draft&&draft.id===(id||null)?draft:ls.get(DK),d=d0&&d0.id===(id||null)?d0.f:null;
-  const r=d||old||{name:'',cat:hcat&&hcat!=='*'?hcat:cats()[0],um:'vasetti',diff:'Facile'};shot=null;
+  const r=d||old||{name:'',cat:hcat&&hcat!=='*'?hcat:cats()[0],um:'vasetti',diff:'Facile'};shot=null;reading?.abort();reading=null;pages=[];rawT='';readMsg='';
   const cl=[...new Set([...cats(),r.cat].filter(Boolean))];
   V.innerHTML=`<form class="frm" id="f"><h2>${old?'Modifica ricetta':'Nuova ricetta'}</h2>${d?'<div class="row"><p class="mut" style="flex:1">Ho ripreso quello che avevi già scritto.</p><button class="btn o" type="button" id="clr">Ricomincia</button></div>':''}
   ${old?'':'<section class="shotb" id="scan" hidden></section>'}
@@ -620,10 +620,167 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 document.addEventListener('click',e=>{if(want&&!lit()&&!e.target.closest('#wk'))awake(true)});
 if(!wlBad)navigator.wakeLock.request('screen').then(x=>{if(wl!==x)x.release()},()=>{if(document.visibilityState==='visible')wlBad=true});
 
-async function jpeg(fl,max){const b=await createImageBitmap(fl).catch(()=>img(fl)),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise((ok,ko)=>c.toBlob(x=>x?ok(x):ko(),'image/jpeg',.82))}
+let pages=[],reading=null,readMsg='';const ai={};
+async function jpeg(fl,max){const b=await createImageBitmap(fl).catch(()=>img(fl)),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise((ok,ko)=>c.toBlob(x=>x?ok(x):ko(),'image/jpeg',.88))}
 function setShot(b){shot=b;$('pv').innerHTML='<div class="big"><img alt="Anteprima"></div>';$('pv').querySelector('img').src=URL.createObjectURL(b)}
-function drawScan(){const e=$('scan');if(!e)return;e.hidden=false;e.innerHTML='<h3>Hai la ricetta su carta o in un file?</h3><p class="mut">Leggila con il Ricettario di Claude, aprila, tocca “Salva come file” e poi importala qui: arriva completa, con la foto.</p><div class="btns"><label class="btn o">Importa dal Ricettario<input type="file" id="irc" accept=".json,application/json" aria-label="Importa una ricetta dal Ricettario"></label></div>';
-  $('irc').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)importRic(f)}}
+const MAXP=20,room=()=>Math.max(0,MAXP-pages.filter(p=>p.b).length);
+let prog='';
+const lib={};const load=u=>lib[u]||(lib[u]=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/'+u;s.onload=ok;s.onerror=()=>{delete lib[u];s.remove();ko({m:'Non riesco ad aprire questo tipo di file: controlla la connessione e riprova.'})};document.head.append(s)}));
+const pagesOf=(n,max)=>new Promise(ok=>{dlg(`<h3>Il file ha ${n} pagine</h3><p>Da quale pagina comincia la ricetta? Posso leggerne al massimo ${max} per volta.</p><div class="r2"><label class="lb">Dalla pagina<input type="number" id="pa" inputmode="numeric" min="1" max="${n}" value="1"></label><label class="lb">Alla pagina<input type="number" id="pz" inputmode="numeric" min="1" max="${n}" value="${Math.min(n,max)}"></label></div><div class="btns"><button class="btn" id="py">Prendi queste pagine</button><button class="btn o" id="pn">Annulla</button></div>`);
+  let done=false;const end=v=>{if(!done){done=true;$('dlg').removeEventListener('click',bg);shut();ok(v)}},bg=e=>{if(e.target===$('dlg'))end(null)};$('dlg').addEventListener('click',bg);$('pn').onclick=()=>end(null);
+  $('py').onclick=()=>{const a=Math.min(n,Math.max(1,Math.round(+$('pa').value)||1)),z=Math.min(n,Math.max(a,Math.round(+$('pz').value)||a));end([a,Math.min(z,a+max-1)])}});
+async function readPdf(fl){
+  await load('pdfjs-dist@3.11.174/build/pdf.min.js');await load('pdfjs-dist@3.11.174/build/pdf.worker.min.js');
+  const L=window.pdfjsLib,task=L.getDocument({data:new Uint8Array(await fl.arrayBuffer()),isEvalSupported:false});let d;
+  try{d=await task.promise}catch(e){throw {m:e?.name==='PasswordException'?'Questo PDF è protetto da password.':'Questo PDF non si apre: forse è danneggiato.'}}
+  try{const m=room();if(!m)throw {m:'Hai già il massimo di pagine: togline una.'};let a=1,z=d.numPages;if(z>m){const r=await pagesOf(z,m);if(!r)return;[a,z]=r}
+    toast('Apro il file…');
+    for(let i=a;i<=z;i++){const g=await d.getPage(i),v=g.getViewport({scale:1}),V=g.getViewport({scale:Math.min(4,2000/Math.max(v.width,v.height))}),c=document.createElement('canvas');c.width=Math.round(V.width);c.height=Math.round(V.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await g.render({canvasContext:x,viewport:V}).promise;
+      const t=(await g.getTextContent()).items.map(k=>(k.str||'')+(k.hasEOL?'\n':'')).join(''),b=await new Promise(o=>c.toBlob(o,'image/jpeg',.88));pages.push({b,url:URL.createObjectURL(b),text:t.trim(),name:fl.name});c.width=c.height=0}
+  }finally{task.destroy()}}
+async function readDocx(fl){
+  await load('mammoth@1.6.0/mammoth.browser.min.js');const im=[];let o;
+  try{o=await window.mammoth.convertToHtml({arrayBuffer:await fl.arrayBuffer()},{convertImage:window.mammoth.images.imgElement(async i=>{im.push(new Blob([await i.read().then(b=>Uint8Array.from(atob(typeof b==='string'?b:btoa(Array.from(new Uint8Array(b),c=>String.fromCharCode(c)).join(''))),c=>c.charCodeAt(0)))],{type:i.contentType}));return {src:''}})})}catch(e){throw {m:'Questo file Word non si apre: forse è danneggiato.'}}
+  const t=htmlTxt(o.value);if(t)pages.push({text:t,name:fl.name});
+  for(const b of im.slice(0,room()))try{const j=await jpeg(b,2000);pages.push({b:j,url:URL.createObjectURL(j),name:fl.name})}catch(e){}
+  if(!t&&!im.length)throw {m:'Questo file è vuoto.'}}
+const htmlTxt=s=>{const d=new DOMParser().parseFromString(s,'text/html');d.querySelectorAll('script,style,nav,noscript').forEach(e=>e.remove());d.querySelectorAll('p,li,tr,br,div,h1,h2,h3,h4,h5,h6').forEach(e=>e.after('\n'));d.querySelectorAll('td,th').forEach(e=>e.after(' '));return d.body.textContent.replace(/[ \t\u00a0]+/g,' ').replace(/ ?\n[\s]*/g,'\n').trim()};
+const rtfTxt=s=>s.replace(/\{\\\*?\\?(fonttbl|colortbl|stylesheet|info|pict|expandedcolortbl)[^{}]*(\{[^{}]*\}[^{}]*)*\}/g,'').replace(/\\'([0-9a-f]{2})/gi,(_,x)=>new TextDecoder('windows-1252').decode(Uint8Array.of(parseInt(x,16)))).replace(/\\u(-?\d+) ?\??/g,(_,n)=>String.fromCharCode((+n+65536)%65536)).replace(/\\(par|line)\b ?/g,'\n').replace(/\\\r?\n/g,'\n').replace(/\\[a-z]+-?\d* ?/gi,'').replace(/[{}]|\\\*/g,'').trim();
+let opening=false;
+async function addFiles(F){
+  const J=F.find(f=>/\.json$/i.test(f.name)||f.type==='application/json');if(J)return importRic(J);if(opening||!F.length)return;opening=true;readMsg='';const bad=[];toast('Apro il file…');
+  for(const f of F){const x=(f.name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||'';
+    try{if(f.size>30e6)throw {m:'Il file è troppo grande (massimo 30 MB).'};
+      if(x==='pdf'||f.type==='application/pdf')await readPdf(f);else if(x==='docx')await readDocx(f);
+      else if(f.type.startsWith('image/')||/^(jpe?g|png|heic|heif|webp|gif)$/.test(x)){if(!room())throw {m:'Hai già il massimo di pagine: togline una.'};const b=await jpeg(f,2200).catch(()=>{throw {m:'Non riesco ad aprire questa immagine.'}});pages.push({b,url:URL.createObjectURL(b),name:f.name})}
+      else if(/^(txt|md|html?|rtf)$/.test(x)||f.type.startsWith('text/')){const B=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(B)}catch(e){t=new TextDecoder('windows-1252').decode(B)}t=/^html?$/.test(x)||f.type==='text/html'?htmlTxt(t):x==='rtf'?rtfTxt(t):t.trim();if(!t)throw {m:'Questo file è vuoto.'};pages.push({text:t,name:f.name})}
+      else throw {m:x==='doc'||x==='pages'||x==='odt'?'Questo formato non si legge: apri il file ed esportalo in PDF.':'Questo tipo di file non si legge: usa PDF, Word (.docx) o testo.'}
+    }catch(e){bad.push(f.name+': '+(e?.m||'non riesco ad aprirlo.'))}}
+  opening=false;readMsg=bad.join('\n');drawScan()}
+function drawScan(){const e=$('scan');if(!e)return;e.hidden=false;
+  e.innerHTML=`<h3>Acquisisci da foto o file</h3>${pages.length?`<div class="pgs">${pages.map((p,i)=>`<div>${p.b?`<img src="${p.url}" alt="Pagina ${i+1}">`:`<span class="dc">${esc(p.name)}</span>`}${reading?'':`<button type="button" data-pg="${i}" aria-label="Togli pagina ${i+1}">×</button>`}</div>`).join('')}</div>`:'<p class="mut">Fotografa la ricetta, prendila dalla galleria oppure scegli un file: PDF, Word, testo o una ricetta salvata dal Ricettario di Claude. Va bene il testo stampato; quello scritto a mano si legge male.</p>'}
+  ${reading?'<div class="row"><b style="flex:1" role="status" id="rprog"></b><button type="button" class="btn o" id="stop">Ferma</button></div>':`<div class="btns"><label class="btn${pages.length?' o':''}">${pages.length?'Altra pagina':'Scatta foto'}<input type="file" id="cam" accept="image/*" capture="environment" aria-label="Scatta foto della ricetta"></label><label class="btn o">Dalla galleria<input type="file" id="lib" accept="image/*" multiple aria-label="Scegli foto dalla libreria"></label><label class="btn o">Da file<input type="file" id="fil" accept=".json,application/json,.pdf,.docx,.txt,.md,.html,.htm,.rtf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/*,image/*" multiple aria-label="Scegli un file con la ricetta"></label></div>${pages.length?`<div class="btns"><button type="button" class="btn" id="read">Leggi il testo</button>${pages.some(p=>p.b)?'<button type="button" class="btn o" id="cut">Ritaglia la foto del piatto</button>':''}</div>`:''}`}
+  <div class="pre" id="rmsg" role="status"></div>${!reading&&rawT?`<details><summary style="font-weight:700;cursor:pointer;min-height:44px;padding:10px 0">Mostra il testo letto</summary><textarea id="rawt" readonly aria-label="Testo letto" style="min-height:220px"></textarea></details>`:''}`;
+  if($('rprog'))$('rprog').textContent=prog;$('rmsg').textContent=readMsg;$('rmsg').hidden=!readMsg;if($('rawt'))$('rawt').value=rawT;
+  if(reading){$('stop').onclick=()=>reading?.abort();return}
+  const add=async ev=>{const F=[...ev.target.files].slice(0,room());if(!F.length)return toast('Al massimo '+MAXP+' pagine');readMsg='';for(const f of F)try{const b=await jpeg(f,2200);pages.push({b,url:URL.createObjectURL(b)})}catch(x){toast('Non riesco ad aprire questa foto')}drawScan()};
+  $('cam').onchange=add;$('lib').onchange=add;$('fil').onchange=ev=>addFiles([...ev.target.files]);e.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{pages.splice(+b.dataset.pg,1);drawScan()});
+  if(pages.length){$('read').onclick=()=>['name','ing','steps'].some(k=>$(k).value.trim())?ask('Nel modulo c\'è già del testo. Vuoi sostituirlo con quello nuovo?','Sostituisci',()=>readPages()):readPages();if($('cut'))$('cut').onclick=()=>pages.filter(p=>p.b).length===1?crop(pages.findIndex(p=>p.b)):(dlg(`<h3>Da quale pagina?</h3><div class="btns">${pages.map((p,i)=>p.b?`<button class="btn o" data-cp="${i}">Pagina ${i+1}</button>`:'').join('')}</div>`),$('dlgIn').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>crop(+b.dataset.cp)))}}
+
+function crop(i,b,auto){
+  const p=pages[i];if(!p)return;const cl=(v,a,z)=>Math.min(z,Math.max(a,v));let [x0,y0,x1,y1]=(b||[.1,.1,.9,.6]).map(v=>cl(v,0,1));if(x1-x0<.08||y1-y0<.08)[x0,y0,x1,y1]=[.1,.1,.9,.6];
+  dlg(`<h3>${auto?'Ho trovato questa foto':'Ritaglia la foto'}</h3><p class="mut">Sposta il riquadro col dito e tira i due pallini per adattarlo.</p><div class="cw"><img alt="Pagina" draggable="false"><div class="cb"><i class="nw"></i><i class="se"></i></div></div><div class="btns"><button class="btn" id="cs">Usa questa foto</button><button class="btn o" id="cz">Non usarla</button></div>`);
+  const w=$('dlgIn').querySelector('.cw'),im=w.querySelector('img'),c=w.querySelector('.cb');im.src=p.url;
+  const dr=()=>Object.assign(c.style,{left:x0*100+'%',top:y0*100+'%',width:(x1-x0)*100+'%',height:(y1-y0)*100+'%'});dr();
+  let g=null;c.onpointerdown=e=>{e.preventDefault();g={x:e.clientX,y:e.clientY,b:[x0,y0,x1,y1],k:e.target.className};c.setPointerCapture(e.pointerId)};
+  c.onpointermove=e=>{if(!g)return;const r=im.getBoundingClientRect(),dx=(e.clientX-g.x)/r.width,dy=(e.clientY-g.y)/r.height,B=g.b;
+    if(g.k==='nw'){x0=cl(B[0]+dx,0,x1-.08);y0=cl(B[1]+dy,0,y1-.08)}else if(g.k==='se'){x1=cl(B[2]+dx,x0+.08,1);y1=cl(B[3]+dy,y0+.08,1)}
+    else{const X=cl(dx,-B[0],1-B[2]),Y=cl(dy,-B[1],1-B[3]);x0=B[0]+X;x1=B[2]+X;y0=B[1]+Y;y1=B[3]+Y}dr()};
+  c.onpointerup=c.onpointercancel=()=>{g=null};$('cz').onclick=shut;
+  $('cs').onclick=async()=>{try{const s=await img(p.b),W=s.naturalWidth,H=s.naturalHeight,cv=document.createElement('canvas');cv.width=Math.round((x1-x0)*W);cv.height=Math.round((y1-y0)*H);cv.getContext('2d').drawImage(s,x0*W,y0*H,cv.width,cv.height,0,0,cv.width,cv.height);
+    const o=await new Promise(k=>cv.toBlob(k,'image/jpeg',.88));shut();if($('pv')){setShot(o);toast('Foto aggiunta alla ricetta')}}catch(e){toast('Ritaglio non riuscito')}}}
+
+// ---- lettura del testo sul dispositivo, senza Claude ----
+let rawT='',ocrW=null;
+async function pulisci(b){ // grigio e fondo uniforme, per togliere ombre e carta ingiallita
+  const i=await img(b),k=Math.min(2.5,2400/Math.max(i.naturalWidth,i.naturalHeight)),w=Math.round(i.naturalWidth*k),h=Math.round(i.naturalHeight*k),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0,w,h);
+  const sw=Math.max(8,Math.round(w/40)),sh=Math.max(8,Math.round(h/40)),D=x.getImageData(0,0,w,h),d=D.data,S=new Float32Array(sw*sh);
+  // luminosità della carta: valore alto di ogni zona, poi sfumato
+  const H=Array.from({length:sw*sh},()=>new Uint16Array(32));for(let y=0;y<h;y+=2)for(let X=0;X<w;X+=2){const p=(y*w+X)*4,g=(d[p]*3+d[p+1]*6+d[p+2])/10;H[Math.min(sh-1,y*sh/h|0)*sw+Math.min(sw-1,X*sw/w|0)][g>>3]++}
+  H.forEach((a,j)=>{const t=a.reduce((m,n)=>m+n,0)*.15;let s=0,q=31;for(;q>0;q--){s+=a[q];if(s>=t)break}S[j]=q*8+6});
+  const B=new Float32Array(sw*sh);for(let y=0;y<sh;y++)for(let X=0;X<sw;X++){let s=0,n=0;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const Y=y+v,Z=X+u;if(Y>=0&&Y<sh&&Z>=0&&Z<sw){s+=S[Y*sw+Z];n++}}B[y*sw+X]=Math.max(40,s/n)}
+  for(let y=0;y<h;y++){const fy=Math.max(0,Math.min(sh-1.001,y*sh/h-.5)),y0=fy|0,ty=fy-y0;for(let X=0;X<w;X++){const fx=Math.max(0,Math.min(sw-1.001,X*sw/w-.5)),x0=fx|0,tx=fx-x0,a=B[y0*sw+x0],e=B[y0*sw+x0+1],f=B[(y0+1)*sw+x0],g=B[(y0+1)*sw+x0+1],bg=(a*(1-tx)+e*tx)*(1-ty)+(f*(1-tx)+g*tx)*ty,p=(y*w+X)*4,v=Math.min(255,(d[p]*3+d[p+1]*6+d[p+2])/10/bg*255);d[p]=d[p+1]=d[p+2]=v}}
+  x.putImageData(D,0,0);return c}
+async function lettore(){if(ocrW)return ocrW;await load('tesseract.js@5.1.1/dist/tesseract.min.js');const N='https://cdn.jsdelivr.net/npm/';
+  const w=await window.Tesseract.createWorker('ita',1,{workerPath:N+'tesseract.js@5.1.1/dist/worker.min.js',corePath:N+'tesseract.js-core@5.1.0',langPath:N+'@tesseract.js-data/ita@1.0.0/4.0.0_best_int',logger:m=>{if(m.status==='recognizing text')avanza(m.progress)}});return ocrW=w}
+let avanza=()=>{};
+const dice=t=>{prog=t;const e=$('rprog');if(e)e.textContent=t};
+// righe: {t testo, h altezza, p numero di paragrafo}
+async function leggiFoto(p,n,tot,ctl){const di=tot>1?` ${n} di ${tot}`:'';dice(ocrW?`Leggo la pagina${di}…`:'Preparo il lettore: la prima volta scarica circa 6 MB…');
+  const w=await lettore();if(ctl.signal.aborted)throw {code:'cancelled'};avanza=q=>{if(reading===ctl)dice(`Leggo la pagina${di}: ${Math.round(q*100)}%`)};avanza(0);
+  const c=await pulisci(p.b),leggi=async v=>(await w.recognize(v)).data;let R=[await leggi(c)];
+  // due colonne: si cerca lo spazio verticale comune a più righe e si rilegge ogni colonna da sola
+  const g=colonne(R[0],c.width);
+  if(g){const taglio=(y0,y1,lato)=>{const v=document.createElement('canvas');v.width=c.width;v.height=Math.max(1,Math.round(y1-y0));const x=v.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,v.width,v.height);x.save();if(lato){const a=g.m*y0+g.q,b=g.m*y1+g.q;x.beginPath();const e=lato>0?v.width:0;x.moveTo(a,0);x.lineTo(b,v.height);x.lineTo(e,v.height);x.lineTo(e,0);x.clip()}x.drawImage(c,0,-y0);x.restore();return v};
+    const Z=[];if(g.y0>40)Z.push([0,g.y0,0]);Z.push([g.y0,g.y1,-1],[g.y0,g.y1,1]);if(c.height-g.y1>40)Z.push([g.y1,c.height,0]);R=[];for(const z of Z){if(ctl.signal.aborted)throw {code:'cancelled'};const v=taglio(...z);R.push(await leggi(v));v.width=v.height=0}}
+  c.width=c.height=0;const L=[];let k=0,s=0,m=0;
+  for(const r of R)for(const a of r.paragraphs||[]){k++;for(const l of a.lines){const h=l.bbox.y1-l.bbox.y0;let W=l.words.filter(v=>v.confidence>25||/^\d+$/.test(v.text)||/\p{L}{3}/u.test(v.text)&&v.confidence>5).map(v=>v.confidence>25||/^\d+$/.test(v.text)?v:{...v,text:v.text+' [?]'});
+      const segno=(v,n)=>v&&n&&/^\D{1,2}$/.test(v.text)&&(/^[^\p{L}•·●▪■*\-–]+$/u.test(v.text)||Math.max(n.bbox.x0-v.bbox.x1,v.bbox.x0-n.bbox.x1)>h*.9&&!/^[•·●▪■*\-–]$/.test(v.text));
+      while(W.length>1&&segno(W[0],W[1]))W.shift();while(W.length>1&&!/^[).!?]$/.test(W[W.length-1].text)&&segno(W[W.length-1],W[W.length-2]))W.pop();
+      const t=W.map(v=>v.text).join(' ').trim();if(!/[a-zà-ù0-9]{2}/i.test(t))continue;W.forEach(v=>{s+=v.confidence*v.text.length;m+=v.text.length});L.push({t,h,p:k,d:W.some(v=>/\d/.test(v.text)&&v.confidence<80)||W.some(v=>/\[\?\]/.test(v.text)),r:R.indexOf(r),y:l.bbox.y0})}}
+  if(g)L.sort((a,b)=>a.r-b.r||a.y-b.y);
+  return {L,c:m?s/m:0}}
+function colonne(r,w){const Q=[],T=[];for(const a of r.paragraphs||[])for(const l of a.lines){const h=l.bbox.y1-l.bbox.y0,y=(l.bbox.y0+l.bbox.y1)/2,W=l.words.filter(v=>v.confidence>25&&/[\p{L}\d]/u.test(v.text));if(!W.length)continue;T.push({y,h,x0:W[0].bbox.x0,x1:W[W.length-1].bbox.x1,y0:l.bbox.y0,y1:l.bbox.y1,W});for(let i=1;i<W.length;i++){const a0=W[i-1].bbox.x1,b0=W[i].bbox.x0;if(b0-a0>h*.9)Q.push({a:a0,b:b0,y,h})}}
+  // righe già separate in blocchi affiancati contano anch'esse
+  for(const a of T)for(const b of T)if(a!==b&&a.x1<b.x0&&Math.abs(a.y-b.y)<(a.h+b.h)/2&&b.x0-a.x1>a.h*.6)Q.push({a:a.x1,b:b.x0,y:(a.y+b.y)/2,h:a.h});
+  const hm=T.map(t=>t.h).sort((a,b)=>a-b)[T.length>>1];for(let i=Q.length;i--;)if(Q[i].h>hm*1.7)Q.splice(i,1);
+  let best=null;for(let f=.2;f<=.8;f+=.01)for(let m=-.06;m<=.061;m+=.01){const H=r.paragraphs?.length?Math.max(...T.map(t=>t.y1)):1,q0=f*w-m*H/2,K=Q.filter(q=>{const x=m*q.y+q0;return x>q.a&&x<q.b});const ys=new Set(K.map(k=>Math.round(k.y/(k.h||20))));if(!best||ys.size>best.n)best={n:ys.size,m,q:q0,K,c:1,sm:m,sq:q0};else if(ys.size===best.n&&best.n){best.c++;best.sm+=m;best.sq+=q0}}
+  if(!best||best.n<4)return null;const m=best.sm/best.c,q=best.sq/best.c,ys=best.K.map(k=>k.y).sort((a,b)=>a-b),h=best.K.map(k=>k.h).sort((a,b)=>a-b)[best.K.length>>1];let y0=ys[0]-h,y1=ys[ys.length-1]+h;
+  const te=T.filter(t=>t.y>y0&&t.y<y1&&(T_ING.test(t.W.map(v=>v.text).join(' '))||T_PRE.test(t.W.map(v=>v.text).join(' '))&&!/\d/.test(t.W.map(v=>v.text).join(' ')))).sort((a,b)=>a.y-b.y)[0];if(te)y0=te.y0-te.h*.4;
+  const cr=T.filter(t=>t.y>y0&&t.y<y1&&t.W.some(v=>v.bbox.x0<m*t.y+q-h*.3&&v.bbox.x1>m*t.y+q+h*.3)).length;if(cr>best.n*.35)return null;
+  // la colonna più lunga continua sotto: si estende finché nessuna riga attraversa lo spazio
+  for(const t of T.filter(t=>t.y>=y1).sort((a,b)=>a.y-b.y)){const x=m*t.y+q;if(t.x0<x&&t.x1>x)break;y1=t.y1+h*.3}
+  return {m,q,y0:Math.max(0,y0),y1}}
+const righe=t=>{let p=0;return t.split('\n').flatMap(x=>{x=x.trim();if(!x){p++;return []}return [{t:x,h:0,p}]})};
+
+// ---- dal testo alla ricetta ----
+const T_ING=/^\W*(gli\s+)?ingredienti\b(?:\s+(?:per|x)\b[^:]*)?\s*[:.\-]?\s*/i,T_PRE=/^\W*(la\s+)?(preparazione|procedimento|esecuzione|svolgimento|come\s+(?:si\s+)?(?:prepara|fa|fare)(?:re|rla|rlo|no)?|metodo|istruzioni|lavorazione)\s*(?=[:.\-]|$)[:.\-]?\s*/i,T_NOT=/^\W*(note|nota|consigli[o]?|il consiglio|suggerimenti|suggerimento|conservazione|varianti|variante)\s*(?=[:.\-]|$)[:.\-]?\s*/i;
+const U_='(?:kg|hg|mg|gr?|grammi|chil[oi]|etti|etto|ml|cl|dl|lt?|litr[oi]|cucchiai(?:o|ni|no)?|tazz(?:a|e|ina|ine)|bicchier(?:e|i|ino|ini)|pizzic(?:o|hi)|spicchi?o?|fett[ae]|fogli[ae]|bustin[ae]|scatol[ae]|vasett[oi]|manciat[ae]|pz|pezz[oi]|cm)';
+const aggiusta=t=>t.replace(/^1[lI1]?(?=uov[oa]\b)/,'1 ').replace(/[“”«»]/g,'"').replace(/[‘’`´]/g,"'").replace(/\s+/g,' ').replace(/(?<=\d)[oO](?=[\doO]|\s?(?:g|gr|kg|ml|cl|dl)\b)/g,'0').replace(/(?<=\d)[oO](?=\s)/g,'0').replace(/^[lI|]\s?(?=(?:kg|l|litro|cucchia|bicchier|pizzico|spicchio|uovo|limone)\b)/,'1 ').replace(/(\d)\s*(kg|gr|g|ml|cl|dl|l)\b\.?/gi,'$1 $2').trim();
+const punto=t=>t.replace(/^['"]\s*(?=[a-zà-ù])/i,'').replace(/^\s*(?:[•·●▪■◆*°»>\-–—]|[eo] (?=\d))\s*/,'');
+const isIng=t=>{t=punto(t);if(t.length>75||/[.;]\s+[A-ZÀ-Ù]/.test(t))return false;return new RegExp('^(?:circa |mezz[oa] |un[oa]? (?:'+U_+')\\b|(?:'+NUM+')\\s*(?:-\\s*\\d+\\s*)?(?:'+U_+'\\b|[a-zà-ù]))','i').test(t)&&!/^\d+[.)]\s/.test(t)&&!/^\d+\s*(minut|or[ae]|giorn|°)/i.test(t)||/\bq\.?\s?b\b/i.test(t)||new RegExp('[\\s:]'+NUM+'\\s*'+U_+'\\.?$','i').test(t)};
+const minuti=t=>{let m,s=0;if(m=t.match(/(\d+)\s*(?:h|or[ae])\b(?:\s*(?:e\s*)?(\d+|mezza))?/i))s=m[1]*60+(m[2]==='mezza'?30:+m[2]||0);else if(m=t.match(/(\d+)\s*(?:'|min)/i))s=+m[1];else if(/mezz'?\s?ora/i.test(t))s=30;return s};
+function capisci(L){
+  L=L.map(l=>{let t=aggiusta(l.t),d=l.d;const x=t.match(/^(\d{1,2})1 di (?=alcool|alcol|acqua|latte|vino|olio|brodo|panna|grappa|aceto|mosto|succo)/i);if(x&&l.h){t=t.replace(/^(\d{1,2})1 di /,'$1 l di ');d=1}return {...l,t,d}}).filter(l=>l.t&&!/^(pag(ina)?\.?\s*)?\d{1,3}$/i.test(l.t)&&!/^https?:\S+$/.test(l.t));
+  const o={name:'',ing:[],steps:[],note:'',resa:'',um:'',prep:'',cook:'',rip:'',cons:'',diff:'',cat:''},all=L.map(l=>l.t).join('\n');let m;
+  // dati sparsi
+  if(m=all.match(/(?:per|x|dosi(?: per)?|porzioni|persone)\s*:?\s*(?:circa\s+)?(\d+)\s*(?:[-\/]\s*\d+\s*)?(persone|person[ae]|porzioni|commensali|vasett[oi]|barattol[oi]|bottigli[ae]|litr[oi]|pezzi)?/i)){const u=(m[2]||'persone').toLowerCase();if(m[2]||/^(porzioni|persone|dosi)/i.test(m[0])){o.resa=m[1];o.um=/^(vasett|barattol)/.test(u)?'vasetti':/^bottigli/.test(u)?'bottiglie':/^litr/.test(u)?'litri':u==='pezzi'?'pezzi':'persone'}}
+  const dato=(re)=>{const x=all.match(new RegExp('(?:^|[\\s•|,;–-])(?:tempo\\s+(?:di\\s+)?)?(?:'+re+')\\s*[:.]?\\s*(?:circa\\s+)?((?:\\d+|mezz)[^\\n,;|•]{0,24})','i'));return x?minuti(x[1])||'':''};
+  o.prep=dato('preparazione');o.cook=dato('cottura');
+  if(m=all.match(/(?:riposo|macerazione|macerare|riposare|infusione)[^.\n]{0,40}?(\d+)\s*giorni/i))o.rip=m[1];else if(m=all.match(/(\d+)\s*giorni\s+(?:di\s+)?(?:riposo|macerazione|infusione)/i))o.rip=m[1];
+  if(m=all.match(/(?:si\s+)?conserva[^.\n]{0,50}?(\d+)\s*(mesi|ann[oi])/i))o.cons=/ann/i.test(m[2])?m[1]*12:m[1];
+  if(m=all.match(/difficolt[àa]'?\s*:?\s*(facile|bassa|media|difficile|alta|elevata)/i))o.diff=/facile|bassa/i.test(m[1])?'Facile':/media/i.test(m[1])?'Media':'Difficile';
+  const info=t=>/^(?:tempo\b|(?:preparazione|cottura|riposo)\s*:?\s*(?:circa\s*)?(?:\d|mezz)|difficolt|dos[ie]\b|per \d+ person|porzioni|persone\s*:?\s*\d|\d+ (?:persone|porzioni)$|calorie|costo\b|stampa|condividi|vota|salva ricetta)/i.test(t);
+  // titolo: la riga più grande in alto, oppure la prima riga sensata
+  const f=L.findIndex(l=>T_ING.test(l.t)),top=L.slice(0,f>0?f:Math.max(3,Math.ceil(L.length*.35))).filter(l=>!info(l.t)&&!T_PRE.test(l.t)&&/[a-zà-ù]{3}/i.test(l.t)&&l.t.length<70);
+  let ti=null;if(top.length){const hm=Math.max(...top.map(l=>l.h));ti=hm?top.find(l=>l.h>=hm*.85):top.find(l=>!isIng(l.t));if(ti){const i=L.indexOf(ti);let n=ti.t;const nx=L[i+1];if(ti.h&&nx&&nx.h>ti.h*.8&&nx.h>1.35*(L.map(l=>l.h).sort((a,b)=>a-b)[L.length>>1])&&!T_ING.test(nx.t)&&!info(nx.t)){n+=' '+nx.t;L.splice(i+1,1)}L.splice(i,1);n=n.replace(/^[^\p{L}\d]+|[^\p{L}\d)!]+$/gu,'');o.name=n===n.toUpperCase()?n[0]+n.slice(1).toLowerCase():n}}
+  // sezioni
+  let sec='';const I=[],S=[],N=[],pre=[];const hasI=L.some(l=>T_ING.test(l.t));
+  for(const l of L){let t=l.t,x;
+    if(x=t.match(T_ING)){sec='i';t=t.slice(x[0].length);if(!t||/^(?:per |x )?\d+ (?:persone|porzioni)/i.test(t))continue}
+    else if(!info(t)&&(x=t.match(T_PRE))){sec='s';t=t.slice(x[0].length);if(!t)continue}
+    else if((x=t.match(T_NOT))&&sec){sec='n';if(/conserv/i.test(x[1]))t=x[0]+t.slice(x[0].length);else t=t.slice(x[0].length);if(!t)continue}
+    if(info(t))continue;
+    if(!sec){isIng(t)?I.push({...l,t}):pre.push({...l,t});continue}
+    if(sec==='i'){const prosa=t.length>70&&!isIng(t)&&!/,.*,/.test(t)||/^[A-ZÀ-Ù][a-zà-ù]+(?:ate|ete|ite|are|ere|ire|arre|erre|ire)\b/.test(t)&&!isIng(t);if(prosa)sec='s'}
+    (sec==='i'?I:sec==='s'?S:N).push({...l,t})}
+  if(!S.length)S.push(...pre.filter(l=>l.t.length>25||pre.some(q=>q!==l&&q.p===l.p)));else if(!hasI)N.unshift(...pre);
+  // ingredienti
+  const vg=I.map(l=>(l.t.match(/,\s/g)||[]).length);if(I.length>1&&vg.some(n=>n>1)&&vg.reduce((a,b)=>a+b,0)>=I.length&&!I.some(l=>/^[•●▪\-–]/.test(l.t)))I.splice(0,I.length,{...I[0],t:I.map(l=>l.t).join(' ')});
+  const ing=[];for(const l of I){let t=punto(l.t);const pz=t.split(/;\s*|,\s+(?!\d+\s*(?:°|min))/).filter(Boolean);const lista=pz.length>2||pz.length===2&&pz.every(isIng);
+    for(let z of lista?pz:[t]){z=z.replace(/[.,;]+$/,'').trim();if(!z)continue;const p=ing[ing.length-1];
+      if(p&&!lista&&!isIng(z)&&(/(?:\b(?:di|da|del|della|dei|per|con|e|o|a|in)|[,(])$/i.test(p)||/^\(|^(?:di|da|del|della|dei|per|con|e|o)\s/i.test(z)&&!isIng(z)))ing[ing.length-1]=p+' '+z;
+      else if(lista&&p&&l!==I[0]&&z===pz[0]&&/^[a-zà-ù]/.test(z)&&!isIng(z)&&!/[,.]$/.test(I[I.indexOf(l)-1]?.t||','))ing[ing.length-1]=p+' '+z;
+      else ing.push(/^per (?:la|il|lo|l'|le|i|gli)\b/i.test(z)&&!z.endsWith(':')?z+':':z)}}
+  o.ing=ing;o.dub=I.filter(l=>l.d&&/\d/.test(l.t)).map(l=>punto(l.t)).filter(t=>t.length<80).slice(0,8);
+  // passaggi: frasi intere, anche se spezzate su più righe
+  let par=[],lp=null;for(const l of S){const nuovo=/^\d{1,2}[.)]\s*/.test(l.t)||/^[•●▪]/.test(l.t);let t=punto(l.t).replace(/^\d{1,2}[.)]\s*/,'');if(!t)continue;const u=par.length-1;
+    if(u<0||nuovo||lp!==l.p&&/[.!:]$/.test(par[u]))par.push(t);else par[u]=/[a-zà-ù]-$/.test(par[u])&&/^[a-zà-ù]/.test(t)?par[u].slice(0,-1)+t:par[u]+' '+t;lp=l.p}
+  for(const p of par){let b='';for(const s of p.split(/(?<=[a-zà-ù)\d]{2}[.!])\s+(?=[A-ZÀ-Ù])/)){b=b?b+' '+s:s;if(b.length>=45){o.steps.push(b);b=''}}if(b)o.steps.length&&b.length<30&&p!==b?o.steps[o.steps.length-1]+=' '+b:o.steps.push(b)}
+  o.note=N.map(l=>l.t).join(' ');
+  const c=cats(),z=nrm(o.name),K=[[/marmellat/,'Marmellate'],[/confettur/,'Confetture'],[/gelatin/,'Gelatine'],[/liquor|nocino|limoncel|grappa|amaro/,'Liquori'],[/scirop/,'Sciroppi'],[/passata|salsa|sugo|pesto/,'Salse e passate'],[/sott'?\s?olio/,'Sottoli'],[/sott'?\s?aceto|giardiniera/,'Sottaceti'],[/torta|crostata|ciambell|plumcake/,'Torte']].find(([r,k])=>r.test(z)&&c.includes(k));o.cat=K?K[1]:'';
+  return o}
+
+async function readPages(){
+  const ctl=reading=new AbortController();readMsg='';rawT='';dice('Leggo la ricetta…');drawScan();ctl.signal.onabort=()=>{const w=ocrW;ocrW=null;avanza=()=>{};w?.terminate().catch(()=>{});if(reading===ctl){reading=null;readMsg='Lettura fermata.';drawScan()}};
+  try{const L=[],foto=pages.filter(p=>p.b&&!((p.text||'').length>80));let n=0,cf=[],k=0;
+    for(const p of pages){if(reading!==ctl)return;let R;if((p.text||'').length>80||!p.b)R=righe(p.text||'');else{const r=await leggiFoto(p,++n,foto.length,ctl);R=r.L;if(r.L.length)cf.push(r.c)}if(R.length){R.forEach(l=>L.push({...l,p:k+l.p}));k+=1000}}
+    if(reading!==ctl)return;reading=null;rawT=L.map((l,i)=>(i&&l.p!==L[i-1].p?'\n':'')+l.t).join('\n');
+    if(!L.length){readMsg='Non ho trovato testo in questa foto. Prova con più luce, la pagina dritta e ferma, e riempi l’inquadratura con la ricetta.';return drawScan()}
+    const o=capisci(L),s=(i,v)=>{$(i).value=v};s('name',o.name);if(o.cat)s('cat',o.cat);if(o.diff)s('diff',o.diff);s('resa',o.resa);if(o.um)s('um',o.um);for(const i of['prep','cook','rip','cons'])s(i,o[i]);s('ing',o.ing.join('\n'));s('steps',o.steps.join('\n'));s('note',o.note);$('f').dispatchEvent(new Event('input'));
+    const c=cf.length?Math.min(...cf):100,no=[!o.name&&'il nome',!o.ing.length&&'gli ingredienti',!o.steps.length&&'la preparazione'].filter(Boolean);
+    readMsg=(c<62?'Il testo si legge male: se è scritto a mano o la foto è mossa, conviene il Ricettario di Claude. Controlla tutto con attenzione.':'Testo letto e distribuito nel modulo. Controlla bene dosi e tempi prima di salvare.')+(no.length?'\n\nNon ho riconosciuto '+no.join(' e ')+': copia le parti che mancano dal testo letto, qui sotto.':'')+(o.dub.length?'\n\nDosi lette con poca sicurezza, confrontale con l’originale:\n'+o.dub.map(t=>'- '+t).join('\n'):'');drawScan()
+  }catch(e){if(reading!==ctl)return;reading=null;ocrW=null;readMsg=e?.m||'Lettura non riuscita. La prima volta serve la connessione per scaricare il lettore: controllala e riprova.';drawScan()}}
 
 // ---- collegamento con la dispensa ----
 const STOP=new Set('di del della dello dei degli delle dal dalla da al alla allo ai agli alle con ed in il lo la gli le per qb circa un una uno anche ben kg hg mg gr grammi chilo chili etti etto ml cl dl lt litro litri cucchiaio cucchiai cucchiaino cucchiaini tazza tazze bicchiere bicchieri pizzico spicchio spicchi fetta fette foglia foglie bustina bustine pezzo pezzi bottiglia bottiglie vasetto vasetti sacchetto sacchetti fresco fresca freschi fresche'.split(' '));
@@ -682,7 +839,7 @@ function imgDlg(id){
     try{const a=await assets.upload(await jpeg(fl,1400)),x=S['r_'+id],o=x?.photo;if(x&&put('r_'+id,{...x,photo:a.id,tile:''})){if(o)assets.delete(o).catch(()=>{});toast('Foto aggiunta')}}catch(x){toast('Foto non caricata: riprova')}again()};
   $('ic1').onchange=up;$('ic2').onchange=up}
 const VW={home,form,cerca,spesa,gest,det};
-function go(v,id){cur=v;curId=id||null;if(v!=='det'){awake(false);parent.Ponte.sync();if(mode!=='wait')ls.set(OK,null)}document.querySelectorAll('.tab').forEach(t=>{const on=t.dataset.v===v;t.classList.toggle('on',on);on?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')});VW[v](id);if(cur==='det')awake(true);window.scrollTo(0,0)}
+function go(v,id){cur=v;curId=id||null;if(v!=='form'){reading?.abort();reading=null;ocrW?.terminate().catch(()=>{});ocrW=null}if(v!=='det'){awake(false);parent.Ponte.sync();if(mode!=='wait')ls.set(OK,null)}document.querySelectorAll('.tab').forEach(t=>{const on=t.dataset.v===v;t.classList.toggle('on',on);on?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')});VW[v](id);if(cur==='det')awake(true);window.scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{first=null;go(t.dataset.v)});$('btnHome').onclick=()=>{first=null;go('home')};
 V.addEventListener('click',e=>{const o=e.target.closest('[data-open]'),m=e.target.closest('[data-img]'),f=e.target.closest('[data-fav]'),h=e.target.closest('[data-hc]');
   if(m)imgDlg(m.dataset.img);else if(o)go('det',o.dataset.open);else if(h){hcat=h.dataset.hc;const x=V.querySelector('.scroll').scrollLeft;home();V.querySelector('.scroll').scrollLeft=x}

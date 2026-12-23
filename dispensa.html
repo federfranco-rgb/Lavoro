@@ -438,7 +438,7 @@ let S={},col=null,assets=null,mode='wait',pend={},chain=Promise.resolve();
 let cur='home',curId=null,hcat='',flt={q:'',cat:'',t:'',fav:false},draft=null,shot=null,view={};
 
 const recs=()=>Object.keys(S).filter(k=>k.startsWith('r_')).map(k=>S[k]).sort((a,b)=>String(a.name).localeCompare(String(b.name),'it'));
-const cats=()=>S.ricettario?.cats||CATS,shop=()=>S.spesa?.items||[];
+const cats=()=>S.ricettario?.cats||CATS,units=()=>S.ricettario?.um||UM,setG=o=>put('ricettario',{...(S.ricettario||{}),cats:cats(),um:units(),...o}),shop=()=>S.spesa?.items||[];
 const st=t=>$('sync').textContent=t;
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 function dlg(h){$('dlgIn').innerHTML=h;$('dlg').classList.add('on')}
@@ -512,8 +512,8 @@ function form(id){
   V.innerHTML=`<form class="frm" id="f"><h2>${old?'Modifica ricetta':'Nuova ricetta'}</h2>${d?'<div class="row"><p class="mut" style="flex:1">Ho ripreso quello che avevi già scritto.</p><button class="btn o" type="button" id="clr">Ricomincia</button></div>':''}
   ${old?'':'<section class="shotb" id="scan" hidden></section>'}
   <label>Nome della ricetta<input id="name" required value="${esc(r.name)}"></label>
-  <div class="r2"><label>Categoria<select id="cat">${opts(cl,r.cat)}</select></label><label>Difficoltà<select id="diff">${opts(['Facile','Media','Difficile'],r.diff)}</select></label></div>
-  <div class="r2"><label>Quanto ne viene<input id="resa" type="number" inputmode="decimal" step="any" min="0" placeholder="Es. 6" value="${esc(r.resa??r.por)}"></label><label>Unità<select id="um">${opts(UM,ums(r))}</select></label></div>
+  <div class="r2"><label>Categoria<select id="cat">${opts(cl,r.cat)}<option value="__n">+ Nuova categoria…</option></select></label><label>Difficoltà<select id="diff">${opts(['Facile','Media','Difficile'],r.diff)}</select></label></div>
+  <div class="r2"><label>Quanto ne viene<input id="resa" type="number" inputmode="decimal" step="any" min="0" placeholder="Es. 6" value="${esc(r.resa??r.por)}"></label><label>Unità<select id="um">${opts([...new Set([...units(),ums(r)])],ums(r))}<option value="__n">+ Nuova unità…</option></select></label></div>
   <div class="r2"><label>Preparazione (minuti)<input id="prep" type="number" inputmode="numeric" min="0" value="${esc(r.prep||'')}"></label><label>Cottura (minuti)<input id="cook" type="number" inputmode="numeric" min="0" value="${esc(r.cook||'')}"></label></div>
   <div class="r2"><label>Riposo o macerazione (giorni)<input id="rip" type="number" inputmode="numeric" min="0" placeholder="Es. 40" value="${esc(r.rip||'')}"></label><label>Si conserva (mesi)<input id="cons" type="number" inputmode="numeric" min="0" placeholder="Es. 12" value="${esc(r.cons||'')}"></label></div>
   <label>Ingredienti, uno per riga<textarea id="ing" placeholder="1 kg albicocche&#10;500 g zucchero&#10;1 limone">${esc(r.ing)}</textarea></label>
@@ -524,6 +524,7 @@ function form(id){
   <label>Foto<input type="file" accept="image/*" id="foto"></label><div id="pv">${old?.photo?`<div class="big">${pic(old)}</div>`:''}</div>
   <div class="btns"><button class="btn" id="sv">Salva ricetta</button><button class="btn o" type="button" id="no">Annulla</button></div></form>`;
   const read=()=>Object.fromEntries(FI.map(k=>[k,$(k).value]));
+  for(const k of['cat','um']){const e=$(k);let prev=e.value;e.addEventListener('change',()=>{if(e.value!=='__n'){prev=e.value;return}e.value=prev;nuova(k,v=>{if(![...e.options].some(o=>o.value===v))e.add(new Option(v,v),e.options[e.options.length-1]);e.value=v;prev=v;$('f').dispatchEvent(new Event('input'))})})}
   $('f').oninput=e=>{if(e.target.type==='file')return;draft={id:id||null,f:read()};ls.set(DK,draft)};
   const drop=()=>{draft=null;ls.set(DK,null)};
   if($('clr'))$('clr').onclick=()=>{drop();form(id)};
@@ -583,20 +584,31 @@ async function dataPhoto(id){try{const u=await photoUrl(id),i=await new Promise(
 async function copia(L){const o=[];for(const r of L){const f=r.photo?await dataPhoto(r.photo):'';o.push(f?{...r,foto:f}:r)}return JSON.stringify({ricettario:1,cats:cats(),ricette:o})}
 async function importRic(fl){try{const o=JSON.parse(await fl.text());if(!o.ricettario||!Array.isArray(o.ricette))throw 0;const R=o.ricette.filter(r=>r&&r.name&&/^[a-z0-9]+$/i.test(r.id)),dup=R.filter(r=>S['r_'+r.id]).length;if(!R.length)throw 0;
     ask((R.length===1?'Importare “'+R[0].name+'”?':`Importare ${R.length} ricette?`)+(dup?(R.length===1?' È già presente: viene sostituita.':` ${dup} sono già presenti e vengono sostituite.`):''),'Importa',async()=>{if(mode==='wait')return toast('Attendi il caricamento');toast('Importo…');
-      if(Array.isArray(o.cats)){const C=cats(),N=[...new Set([...C,...o.cats.map(String).filter(c=>R.length>1||R[0].cat===c)])];if(N.length>C.length)put('ricettario',{cats:N})}
+      if(Array.isArray(o.cats)){const C=cats(),N=[...new Set([...C,...o.cats.map(String).filter(c=>R.length>1||R[0].cat===c)])];if(N.length>C.length)setG({cats:N})}
       let no=0;for(const {foto,...r} of R){const old=S['r_'+r.id]?.photo||'';let ph=old;if(r.photo!==old&&typeof foto==='string'&&/^data:image\/jpeg;base64,/.test(foto)&&assets)try{const b=Uint8Array.from(atob(foto.split(',')[1]),c=>c.charCodeAt(0));ph=(await assets.upload(new Blob([b],{type:'image/jpeg'}))).id}catch(e){no++}put('r_'+r.id,{...r,photo:ph})}
       toast(no?no+' foto non importate':R.length===1?'Ricetta importata':'Ricette importate');R.length===1?go('det',R[0].id):go('home')})}catch(x){toast('Questo file non contiene ricette del Ricettario')}}
+// Categorie e unità: stesso modo di aggiungere, rinominare, ordinare ed eliminare
+const EL={cat:{k:'cats',get:()=>cats(),t:'Categorie',una:'categoria',di:r=>r.cat,es:'Es. Biscotti'},um:{k:'um',get:()=>units(),t:'Unità',una:'unità',di:r=>ums(r),es:'Es. barattoli'}};
+const mette=(c,r,v)=>put('r_'+r.id,c==='um'?{...r,um:v,resa:r.resa||r.por||0}:{...r,cat:v});
+const gia=(L,n)=>L.find(x=>nrm(x)===nrm(n));
+function nuova(c,ok){const E=EL[c];dlg(`<form id="nf" style="display:grid;gap:14px"><h3>Nuova ${E.una}</h3><label class="lb">Nome<input id="nn" autocomplete="off" placeholder="${E.es}"></label><div class="btns"><button class="btn">Aggiungi</button><button type="button" class="btn o" id="nx">Annulla</button></div></form>`);$('nn').focus();$('nx').onclick=shut;
+  $('nf').onsubmit=e=>{e.preventDefault();const n=$('nn').value.trim();if(!n)return;const g=gia(E.get(),n);if(g||setG({[E.k]:[...E.get(),n]})){shut();ok(g||n)}}}
+function elimina(c,v){const E=EL[c],L=E.get(),u=recs().filter(r=>E.di(r)===v),o=L.filter(x=>x!==v);if(!o.length)return toast('Ne serve almeno una');
+  const via=d=>{if(!setG({[E.k]:o}))return;u.forEach(r=>mette(c,r,d));toast('Eliminata');gest()};
+  if(!u.length)return ask(`Eliminare “${v}”?`,'Elimina',()=>via(''));
+  dlg(`<h3>Eliminare “${esc(v)}”?</h3><p>${u.length===1?'La usa 1 ricetta':'La usano '+u.length+' ricette'}: ${esc(u.slice(0,3).map(r=>r.name).join(', '))}${u.length>3?'…':''}. ${u.length===1?'La ricetta non viene':'Le ricette non vengono'} eliminate: scegli dove spostarl${u.length===1?'a':'e'}.</p><label class="lb">Sposta in<select id="ev">${opts(o,o.includes('Altro')?'Altro':o[0])}</select></label><div class="btns"><button class="btn r" id="ey">Sposta ed elimina</button><button class="btn o" id="ex">Annulla</button></div>`.replace('La ricetta non viene eliminate','La ricetta non viene eliminata'));
+  $('ex').onclick=shut;$('ey').onclick=()=>{const d=$('ev').value;shut();via(d)}}
 function gest(){
-  const C=cats();
-  V.innerHTML=`<div class="frm gs"><h2>Gestione</h2><section><h3 style="margin-top:8px">Categorie</h3>${C.map((c,i)=>`<div class="row"><input data-cn="${i}" aria-label="Nome categoria" value="${esc(c)}"><button class="btn o sq" data-up="${i}" aria-label="Sposta su ${esc(c)}"${i?'':' disabled'}>↑</button><button class="btn o sq" data-cx="${i}" aria-label="Elimina ${esc(c)}">×</button></div>`).join('')}
-  <form id="cf" class="row"><input id="cnew" aria-label="Nuova categoria" placeholder="Nuova categoria"><button class="btn">Aggiungi</button></form></section>
+  const blocco=c=>{const E=EL[c],L=E.get(),N={};recs().forEach(r=>N[E.di(r)]=(N[E.di(r)]||0)+1);return `<section><h3>${E.t}</h3>${c==='um'?'<p class="mut">Sono le voci del menù “Unità” accanto a “Quanto ne viene”.</p>':''}${L.map((v,i)=>`<div class="row"><input data-n="${c}" data-j="${i}" aria-label="Nome ${E.una}" value="${esc(v)}"><span class="mut" style="flex:none;min-width:1.6em;text-align:right" title="Ricette">${N[v]||0}</span><button class="btn o sq" data-u2="${c}" data-j="${i}" aria-label="Sposta su ${esc(v)}"${i?'':' disabled'}>↑</button><button class="btn o sq" data-x2="${c}" data-j="${i}" aria-label="Elimina ${esc(v)}">×</button></div>`).join('')}
+  <form class="row" data-f="${c}"><input id="new_${c}" aria-label="Nuova ${E.una}" placeholder="Nuova ${E.una}, ${E.es.toLowerCase()}" autocomplete="off"><button class="btn">Aggiungi</button></form></section>`};
+  V.innerHTML=`<div class="frm gs"><h2>Gestione</h2><p class="mut">Tocca un nome per cambiarlo. Il numero accanto dice quante ricette lo usano.</p>${blocco('cat')}${blocco('um')}
   <section><h3>Copia di sicurezza</h3><p class="mut">Il file di testo si legge ovunque. La copia completa di ricette e prodotti si fa dalla rotella ⚙ in alto. Da qui puoi salvare o importare solo le ricette, con le foto.</p>
   <div class="btns" style="margin:12px 0"><button class="btn" id="e1">Scarica ricette (testo)</button><button class="btn o" id="e2">Scarica copia di sicurezza</button></div><label class="lb">Ripristina da una copia<input type="file" id="imp" accept=".json,application/json"></label></section></div>`;
-  const set=a=>{if(put('ricettario',{cats:a}))gest()};
-  V.querySelectorAll('[data-cn]').forEach(e=>e.onchange=()=>{const i=+e.dataset.cn,o=C[i],n=e.value.trim();if(!n||C.includes(n)){e.value=o;return}if(put('ricettario',{cats:C.map((c,j)=>j===i?n:c)})){recs().filter(r=>r.cat===o).forEach(r=>put('r_'+r.id,{...r,cat:n}));toast('Categoria rinominata')}gest()});
-  V.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const a=[...C],i=+b.dataset.up;[a[i-1],a[i]]=[a[i],a[i-1]];set(a)});
-  V.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{const c=C[+b.dataset.cx];if(recs().some(r=>r.cat===c))return toast('Ci sono ricette in questa categoria');if(C.length<2)return toast('Serve almeno una categoria');set(C.filter(x=>x!==c))});
-  $('cf').onsubmit=e=>{e.preventDefault();const n=$('cnew').value.trim();if(n&&!C.includes(n))set([...C,n])};
+  const rif=()=>{const y=scrollY;gest();scrollTo(0,y)};
+  V.querySelectorAll('[data-n]').forEach(e=>e.onchange=()=>{const c=e.dataset.n,E=EL[c],L=E.get(),i=+e.dataset.j,o=L[i],n=e.value.trim(),g=gia(L,n);if(!n||g&&g!==o){e.value=o;return n&&toast('C’è già')}if(n===o)return;const u=recs().filter(r=>E.di(r)===o);if(setG({[E.k]:L.map((x,j)=>j===i?n:x)})){u.forEach(r=>mette(c,r,n));toast('Rinominata')}setTimeout(rif,0)});
+  V.querySelectorAll('[data-u2]').forEach(b=>b.onclick=()=>{const E=EL[b.dataset.u2],a=[...E.get()],i=+b.dataset.j;[a[i-1],a[i]]=[a[i],a[i-1]];if(setG({[E.k]:a}))rif()});
+  V.querySelectorAll('[data-x2]').forEach(b=>b.onclick=()=>elimina(b.dataset.x2,EL[b.dataset.x2].get()[+b.dataset.j]));
+  V.querySelectorAll('[data-f]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const c=f.dataset.f,E=EL[c],n=$('new_'+c).value.trim();if(!n)return;if(gia(E.get(),n))return toast('C’è già');if(setG({[E.k]:[...E.get(),n]})){rif();$('new_'+c).focus()}});
   $('e1').onclick=()=>recs().length?dl('Ricettario '+today()+'.txt',recs().map(r=>txt(r)).join('\n\n----------------------------\n\n')):toast('Non ci sono ancora ricette');
   $('e2').onclick=async()=>{toast('Preparo la copia…');dl('Ricettario copia '+today()+'.json',await copia(recs()))};
   $('imp').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(fl)importRic(fl)}}
@@ -777,7 +789,7 @@ async function readPages(){
     for(const p of pages){if(reading!==ctl)return;let R;if((p.text||'').length>80||!p.b)R=righe(p.text||'');else{const r=await leggiFoto(p,++n,foto.length,ctl);R=r.L;if(r.L.length)cf.push(r.c)}if(R.length){R.forEach(l=>L.push({...l,p:k+l.p}));k+=1000}}
     if(reading!==ctl)return;reading=null;rawT=L.map((l,i)=>(i&&l.p!==L[i-1].p?'\n':'')+l.t).join('\n');
     if(!L.length){readMsg='Non ho trovato testo in questa foto. Prova con più luce, la pagina dritta e ferma, e riempi l’inquadratura con la ricetta.';return drawScan()}
-    const o=capisci(L),s=(i,v)=>{$(i).value=v};s('name',o.name);if(o.cat)s('cat',o.cat);if(o.diff)s('diff',o.diff);s('resa',o.resa);if(o.um)s('um',o.um);for(const i of['prep','cook','rip','cons'])s(i,o[i]);s('ing',o.ing.join('\n'));s('steps',o.steps.join('\n'));s('note',o.note);$('f').dispatchEvent(new Event('input'));
+    const o=capisci(L),s=(i,v)=>{$(i).value=v};s('name',o.name);if(o.cat)s('cat',o.cat);if(o.diff)s('diff',o.diff);s('resa',o.resa);if(o.um){const e=$('um');if(![...e.options].some(q=>q.value===o.um))e.add(new Option(o.um,o.um),e.options[e.options.length-1]);s('um',o.um)}for(const i of['prep','cook','rip','cons'])s(i,o[i]);s('ing',o.ing.join('\n'));s('steps',o.steps.join('\n'));s('note',o.note);$('f').dispatchEvent(new Event('input'));
     const c=cf.length?Math.min(...cf):100,no=[!o.name&&'il nome',!o.ing.length&&'gli ingredienti',!o.steps.length&&'la preparazione'].filter(Boolean);
     readMsg=(c<62?'Il testo si legge male: se è scritto a mano o la foto è mossa, conviene il Ricettario di Claude. Controlla tutto con attenzione.':'Testo letto e distribuito nel modulo. Controlla bene dosi e tempi prima di salvare.')+(no.length?'\n\nNon ho riconosciuto '+no.join(' e ')+': copia le parti che mancano dal testo letto, qui sotto.':'')+(o.dub.length?'\n\nDosi lette con poca sicurezza, confrontale con l’originale:\n'+o.dub.map(t=>'- '+t).join('\n'):'');drawScan()
   }catch(e){if(reading!==ctl)return;reading=null;ocrW=null;readMsg=e?.m||'Lettura non riuscita. La prima volta serve la connessione per scaricare il lettore: controllala e riprova.';drawScan()}}

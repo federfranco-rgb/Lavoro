@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario</title>
-<meta name="app-versione" content="2026-12-22d"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2026-12-23a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -992,8 +992,8 @@ function daHash(){
 }
 function scrollOggi(){ const t=$("out").querySelector(".today"); if(t) t.scrollIntoView({block:"center"}); }
 let tienOggiFino=0;
-function vaiOggi(){ const d=new Date(); $("anno").value=d.getFullYear(); $("mese").value=d.getMonth()+1; render();
-  tienOggiFino=Date.now()+12000; setTimeout(scrollOggi,80); }
+function vaiOggi(scorri=true){ const d=new Date(); $("anno").value=d.getFullYear(); $("mese").value=d.getMonth()+1; render();
+  if(scorri){ tienOggiFino=Date.now()+12000; setTimeout(scrollOggi,80); } else { tienOggiFino=0; window.scrollTo({top:0,behavior:"smooth"}); } }
 function sposta(dir){
   tienOggiFino=0;
   let Y=+$("anno").value, Mn=+$("mese").value;
@@ -1275,7 +1275,7 @@ function renderRegali(){
   $("ranno").innerHTML=`<option value="">Tutti</option>`+anni.map(a=>`<option ${a===selA?"selected":""}>${a}</option>`).join("");
   const q=$("rcerca").value.trim().toLowerCase(), A=$("ranno").value, O=$("rocc").value;
   const l=tutti.filter(g=>(!A||g.data.startsWith(A))&&(!O||g.occasione===O)&&(!rverso||g.verso===rverso)
-      &&(!q||[g.persona,g.regalo,g.note,occNome(g)].join(" ").toLowerCase().includes(q)))
+      &&(!q||corrisponde([g.persona,g.regalo,g.note,occNome(g),g.verso==="ricevuto"?"ricevuto":"fatto regalo",g.data.split("-").reverse().join("/"),MESI[+g.data.slice(5,7)-1],g.costo!=null?euro(g.costo):""].join(" "),q)))
     .sort((a,b)=>(a.persona||"").localeCompare(b.persona||"","it",{sensitivity:"base"})||b.data.localeCompare(a.data));
   const spesa=l.filter(g=>g.verso!=="ricevuto"&&g.costo!=null).reduce((t,g)=>t+g.costo,0);
   $("rsum").innerHTML=tutti.length?`<span class="tot">${l.length.toLocaleString("it-IT")} regal${l.length===1?"o":"i"}</span>${spesa?`<span class="tot">Totale spesa: ${euro(spesa)}</span>`:""}`:"";
@@ -1300,7 +1300,7 @@ function vaiHome(){
   if($("gmodal").classList.contains("on")) chiudiRegalo();
   if($("modal").classList.contains("on")) chiudiNota();
   if($("cerca").value){ $("cerca").value=""; cercaNote(); }
-  mostraTab("cal"); vaiOggi();
+  mostraTab("cal"); vaiOggi(false);
 }
 $("home").onclick=vaiHome;
 /* ---------- Controllo aggiornamenti dell'app ---------- */
@@ -1330,23 +1330,34 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>mostraTab(b.d
 renderRegali();
 
 /* ---------- Ricerca (note e regali) nel mese/anno scelto ---------- */
+const normTesto=t=>String(t??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const paroleCerca=q=>normTesto(q).split(/\s+/).filter(Boolean);
+function corrisponde(testo,q){ const t=normTesto(testo), w=paroleCerca(q); return w.length>0&&w.every(x=>t.includes(x)); }
+function evidenzia(t,q){
+  t=String(t??""); const esc=x=>x.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const n=t.normalize("NFD"), map=[]; let base="";
+  for(let i=0,j=0;i<n.length;i++){ if(/[\u0300-\u036f]/.test(n[i])) continue; base+=n[i].toLowerCase(); map.push(i); }
+  const segni=new Array(n.length).fill(false);
+  paroleCerca(Array.isArray(q)?q.join(" "):q).forEach(w=>{ let k=base.indexOf(w); while(k>=0){ for(let z=k;z<k+w.length;z++) segni[map[z]]=true; k=base.indexOf(w,k+w.length); } });
+  let out="", on=false;
+  for(let i=0;i<n.length;i++){ const m=segni[i]||(on&&/[\u0300-\u036f]/.test(n[i])); if(m&&!on){out+="<mark>";on=true;} if(!m&&on){out+="</mark>";on=false;} out+=esc(n[i]); }
+  if(on) out+="</mark>"; return out.normalize("NFC");
+}
 function cercaNote(){
-  const q=$("cerca").value.trim().toLowerCase(), box=$("risultati");
+  const q=$("cerca").value.trim(), box=$("risultati");
   if(!q){ box.classList.remove("on"); box.innerHTML=""; return; }
   const Y=parseInt($("anno").value,10), Mn=parseInt($("mese").value,10);
   const pref=Mn?`${Y}-${String(Mn).padStart(2,"0")}-`:`${Y}-`;
   const ambito=Mn?`${MESI[Mn-1].toLowerCase()} ${Y}`:`tutto il ${Y}`;
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const evid=t=>{ t=String(t); const i=t.toLowerCase().indexOf(q); if(i<0) return esc(t);
-    return esc(t.slice(0,i))+"<mark>"+esc(t.slice(i,i+q.length))+"</mark>"+esc(t.slice(i+q.length)); };
   const dataTxt=k=>{ const [y,m,d]=k.split("-").map(Number); return `${GIORNI[new Date(y,m-1,d).getDay()]} ${d} ${MESI[m-1].toLowerCase()} ${y}`; };
   const res=[];
-  Object.keys(note).filter(k=>k.startsWith(pref)&&note[k].toLowerCase().includes(q))
-    .forEach(k=>res.push({ord:note[k],k,html:`<div class="ri" data-vai="${k}"><div class="dt">${evid(note[k])}</div><div class="tx">📝 Nota · ${dataTxt(k)}</div></div>`}));
-  Object.values(regali).filter(g=>g.data.startsWith(pref)&&[g.persona,g.regalo,g.note,occNome(g)].join(" ").toLowerCase().includes(q))
-    .forEach(g=>res.push({ord:g.persona||g.regalo||"",k:g.data,html:`<div class="ri" data-greg="${g.id}"><div class="dt">${evid(g.persona||"")} — ${evid(g.regalo||"")}</div><div class="tx">🎁 ${g.verso==="ricevuto"?"Ricevuto":"Regalo"} · ${esc(occNome(g))} · ${dataTxt(g.data)}${g.att&&g.att.length?" · 📎 "+g.att.length:""}</div></div>`}));
-  res.sort((a,b)=>a.ord.localeCompare(b.ord,"it",{sensitivity:"base"})||a.k.localeCompare(b.k));
-  box.innerHTML=`<div class="rt">${res.length?`${res.length} risultat${res.length===1?"o":"i"} in ${ambito}, in ordine alfabetico`:`Nessun risultato in ${ambito}`}</div>`+res.map(r=>r.html).join("");
+  Object.keys(note).filter(k=>k.startsWith(pref)&&corrisponde([note[k],dataTxt(k),"nota"].join(" "),q))
+    .forEach(k=>res.push({k,t:0,html:`<div class="ri" data-vai="${k}"><div class="dt">${evidenzia(note[k],q)}</div><div class="tx">📝 Nota · ${evidenzia(dataTxt(k),q)}</div></div>`}));
+  Object.values(regali).filter(g=>g.data.startsWith(pref)&&corrisponde([g.persona,g.regalo,g.note,occNome(g),g.verso==="ricevuto"?"ricevuto":"fatto regalo",dataTxt(g.data),g.costo!=null?euro(g.costo):""].join(" "),q))
+    .forEach(g=>res.push({k:g.data,t:1,html:`<div class="ri" data-greg="${g.id}"><div class="dt">${evidenzia(g.persona||"",q)} — ${evidenzia(g.regalo||"",q)}</div><div class="tx">🎁 ${g.verso==="ricevuto"?"Ricevuto":"Regalo"} · ${evidenzia(occNome(g),q)} · ${evidenzia(dataTxt(g.data),q)}${g.att&&g.att.length?" · 📎 "+g.att.length:""}</div>${g.note?`<div class="tx">${evidenzia(g.note,q)}</div>`:""}</div>`}));
+  res.sort((a,b)=>a.k.localeCompare(b.k)||a.t-b.t);
+  box.innerHTML=`<div class="rt">${res.length?`${res.length} risultat${res.length===1?"o":"i"} in ${ambito}, in ordine di data`:`Nessun risultato in ${ambito}`}</div>`+res.map(r=>r.html).join("");
   box.classList.add("on");
 }
 $("cerca").addEventListener("input",cercaNote);

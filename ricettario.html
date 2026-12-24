@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ricettario</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Ricettario"><link rel="icon" type="image/png" sizes="512x512" href="icona-ricettario.png"><link rel="apple-touch-icon" href="icona-ricettario.png">
+<style>:root{color-scheme:light dark}*{box-sizing:border-box}html,body{height:100%}body{margin:0;position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;background:light-dark(#fff,#0e1420)}#ricF{border:0;width:100%;flex:1;min-height:0}:focus-visible{outline:3px solid #f2b705;outline-offset:2px}</style>
+<style>
+#gbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px max(12px,2vw);background:#173d80;color:#fff;font:600 14px/1.3 system-ui,sans-serif}
+#gbar span{flex:1;min-width:0}#gbar button,.gd button,.gd .gl{font:inherit;font-weight:700;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #b9c7e2;background:#fff;color:#1f4fa3;cursor:pointer}#gbar button{min-height:36px;border:0}#gbar button[hidden],.gd [hidden]{display:none!important}
+.gd{width:min(640px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:16px;padding:20px;background:#fff;color:#14203a;font:16px/1.5 system-ui,sans-serif}.gd::backdrop{background:rgba(8,14,30,.6)}.gd h2{margin:0 0 8px;font-size:24px}.gd h3{margin:20px 0 6px;font-size:18px}.gd p{margin:6px 0}.gd ol{padding-left:1.3em}.gd li{margin:10px 0}.gd a{color:#1f4fa3;font-weight:700}
+.gd input:not([type=file]){width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:8px 10px;border:1px solid #b9c7e2;border-radius:10px;background:#fff;color:#14203a;margin:4px 0}.gd .p{background:#1f4fa3;border-color:#1f4fa3;color:#fff}.gd .r{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.gd .gl{display:inline-flex;align-items:center}.gerr{color:#b3261e;font-weight:700}
+</style>
+<script>
+// L'ID client può arrivare dal link (…/ricettario.html#id=…): così sul telefono basta accedere con Google.
+const LINKID=(()=>{const m=location.hash.match(/^#id=([\w-]+\.apps\.googleusercontent\.com)$/);if(m)try{localStorage.setItem('ricettario_cid',m[1])}catch(e){}return m?m[1]:''})();
+const APP={key:'ricettario',name:'Ricettario',clientId:LINKID,altriCid:()=>{try{for(const k of['dispensa_cid','lavoro_cid','uvaevino_cid','calendario_cid','attestati_cid','qrcode_cid','inventario_cid']){const v=localStorage.getItem(k);if(v)return v}}catch(e){}return''},
+formOpen:()=>!!document.getElementById('ricF')?.contentDocument?.querySelector('#dlg.on,form#f'),
+fermo:()=>{try{return document.getElementById('ricF').contentWindow.Ric.aperta()}catch(e){return false}},
+att:M=>{const o={};for(const p in M){const v=M[p];if(p.includes('/r_')&&v?.photo)o[v.photo]={id:v.photo,name:'Foto '+v.name+'.jpg',type:'image/jpeg'}}return o},
+altro:j=>j?.ricettario?'Questo file contiene singole ricette: importalo da Gestione → Ripristina da una copia.':'',
+descr:(p,v)=>p.endsWith('/spesa')?'Lista della spesa':p.endsWith('/ricettario')?'Categorie e unità':'Ricetta '+(v?.name||'')};
+// ===== PONTE GOOGLE DRIVE =====
+// Fornisce alle app le stesse funzioni che avevano in Claude (dati, allegati, download) salvando tutto nel Google Drive dell'utente.
+(()=>{
+const K=APP.key,$=id=>document.getElementById(id);
+const G_AUTH='https://accounts.google.com/o/oauth2/v2/auth',G_API='https://www.googleapis.com',G_SCOPE='https://www.googleapis.com/auth/drive.file';
+const get=k=>{try{return localStorage.getItem(K+'_'+k)}catch(e){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(K+'_'+k):localStorage.setItem(K+'_'+k,v);return true}catch(e){return false}};
+const jp=(t,d)=>{try{return JSON.parse(t)??d}catch(e){return d}},clone=v=>v==null?null:JSON.parse(JSON.stringify(v));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
+const redir=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const clientId=()=>APP.clientId||get('cid')||'';
+let M=jp(get('dati'),{}),dirty=jp(get('dirty'),{}),seqN=Math.max(0,...Object.values(dirty).map(x=>x.n||0)),base={},syncing=false,gErr='',lastOk=+(get('ok')||0),storeBad=false;
+const rebase=()=>{base={};for(const p in M)if(!dirty[p])base[p]=clone(M[p]);for(const p in dirty)base[p]=dirty[p].b};rebase();
+const persist=()=>{storeBad=!(put('dati',JSON.stringify(M))&put('dirty',JSON.stringify(dirty)))};
+// ---- allegati: copia locale in IndexedDB, originale su Drive ----
+let idbP=null;const idb=()=>idbP||(idbP=new Promise((ok,ko)=>{const r=indexedDB.open(K+'_allegati',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>{idbP=null;ko(r.error)}}));
+const idbDo=async(mode,f)=>{const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('f',mode),q=f(t.objectStore('f'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ko(t.error)})};
+let pend=new Set(),trash=new Set(jp(get('cestino'),[]));
+const attPut=async(id,buf,type,name,up)=>{await idbDo('readwrite',s=>s.put({id,buf,type,name,up}));if(up)pend.add(id)};
+const attGet=id=>idbDo('readonly',s=>s.get(id));
+idbDo('readonly',s=>s.getAll()).then(a=>{a.filter(x=>x.up).forEach(x=>pend.add(x.id));paint();if(pend.size)sched()}).catch(()=>{});
+// ---- archivio compatibile con quello usato dalle app ----
+const subs=new Set();
+const snapDoc=p=>({id:p.split('/').pop(),exists:M[p]!=null,data:()=>clone(M[p])});
+const inCol=c=>Object.keys(M).filter(p=>p.startsWith(c+'/')&&!p.slice(c.length+1).includes('/')).sort();
+const fire=s=>{try{if(s.doc)s.f(Object.assign(snapDoc(s.p),{metadata:{fromCache:false}}));else{let docs=inCol(s.p).map(snapDoc);if(s.ord){const[k,g]=s.ord;docs.sort((x,y)=>{const a=M[s.p+'/'+x.id]?.[k],b=M[s.p+'/'+y.id]?.[k];return(a<b?-1:a>b?1:0)*(g==='desc'?-1:1)})}if(s.lim)docs=docs.slice(0,s.lim);s.f({docs,empty:!docs.length,size:docs.length,metadata:{fromCache:false}})}}catch(e){console.error(e)}};
+const emit=ch=>setTimeout(()=>{for(const s of subs)if(!ch||ch.some(p=>s.doc?p===s.p:p.startsWith(s.p+'/')))fire(s)},0);
+const sub=s=>{subs.add(s);setTimeout(()=>subs.has(s)&&fire(s),0);return()=>subs.delete(s)};
+function write(p,v){const o=M[p]??null;if(stab(o)===stab(v))return;if(v==null)delete M[p];else M[p]=clone(v);dirty[p]={n:++seqN,b:clone(base[p]??null)};persist();emit([p]);paint();sched();if(storeBad)throw Object.assign(Error('memoria del dispositivo piena'),{code:'memoria-piena'})}
+const doc=p=>({id:p.split('/').pop(),set:async v=>write(p,v),delete:async()=>write(p,null),get:async()=>snapDoc(p),onSnapshot:f=>sub({doc:true,p,f})});
+const query=(p,ord,lim)=>({orderBy:(k,g)=>query(p,[k,g],lim),limit:n=>query(p,ord,n),onSnapshot:f=>sub({p,ord,lim,f})});
+const db={doc,collection:c=>({...query(c),doc:id=>doc(c+'/'+id),onSnapshot:f=>sub({p:c,f}),get:async()=>{const docs=inCol(c).map(snapDoc);return{docs,empty:!docs.length}}})};
+const assets={upload:async f=>{const id='a'+Date.now().toString(36)+[...crypto.getRandomValues(new Uint8Array(6))].map(x=>x.toString(16).padStart(2,'0')).join('');await attPut(id,await f.arrayBuffer(),f.type||'application/octet-stream',f.name,1);paint();sched();return{id,contentType:f.type}},delete:async id=>{if(pend.delete(id)){await idbDo('readwrite',s=>s.delete(id));paint();return}trash.add(id);put('cestino',JSON.stringify([...trash]));idbDo('readwrite',s=>s.delete(id)).catch(()=>{});sched()}};
+async function blob(id){let a=await attGet(id).catch(()=>null);if(!a){const j=await(await api('/drive/v3/files?q='+encodeURIComponent(`appProperties has { key='${K}att' and value='${id.replace(/[^\w-]/g,'')}' } and trashed=false`)+'&fields=files(id,name,mimeType)')).json(),f=j.files?.[0];if(!f)throw Error('Allegato non trovato su Drive');
+  a={type:f.mimeType,name:f.name,buf:await(await api('/drive/v3/files/'+f.id+'?alt=media')).arrayBuffer()};attPut(id,a.buf,a.type,a.name,0).catch(()=>{})}return new Blob([a.buf],{type:a.type})}
+const MIME={html:'text/html',pdf:'application/pdf',csv:'text/csv',json:'application/json',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+const downloads={save:({filename,data})=>new Promise((ok,ko)=>{const type=MIME[filename.split('.').pop().toLowerCase()]||data.type||'application/octet-stream',b=new Blob([data],{type}),file=new File([b],filename,{type});
+ const down=()=>{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);ok()};
+ if(!matchMedia('(pointer:coarse)').matches||!navigator.canShare?.({files:[file]}))return down();
+ const d=$('gfile');if(d._no)d._no();$('gfileN').textContent=filename;const end=()=>{d._no=null;d.close()};d._no=()=>{end();ko({code:'declined'})};d.oncancel=e=>{e.preventDefault();d._no?.()};
+ $('gfileX').onclick=()=>d._no();$('gfileS').onclick=()=>navigator.share({files:[file]}).then(()=>{end();ok()},e=>{if(e.name!=='AbortError'){end();down()}});d.showModal()})};
+window.claude={use:async n=>({db,assets,downloads,user:{id:async()=>'me'}}[n]||null)};
+window.Ponte={blob,sync:()=>sched(400)};
+// ---- accesso Google ----
+const tok=()=>{const t=jp(get('tok'),null);return t&&t.exp>Date.now()+60000?t.t:null};
+const formOpen=()=>!!document.querySelector('dialog[open]')||APP.formOpen();
+function login(silent){const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem(K+'_hash',location.hash)}catch(e){}
+ const q=new URLSearchParams({client_id:id,redirect_uri:redir(),response_type:'token',scope:G_SCOPE,state:st,include_granted_scopes:'true'});if(silent)q.set('prompt','none');const m=get('mail');if(m)q.set('login_hint',m);location.assign(G_AUTH+'?'+q)}
+(()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.has('state'))return;const ok=h.get('state')===get('state');put('state',null);let hs='';try{hs=sessionStorage.getItem(K+'_hash')||''}catch(e){}history.replaceState(null,'',location.pathname+location.search+hs);
+ if(!ok){gErr='Accesso non valido: riprova';return}
+ if(h.get('access_token')){if(!(h.get('scope')||G_SCOPE).split(' ').includes(G_SCOPE)){gErr="Autorizza l'accesso ai file dell'app";return}put('tok',JSON.stringify({t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000}));put('linked','1');put('need',null)}
+ else{put('need','1');gErr=h.get('error')==='access_denied'?'Accesso annullato':'Accesso Google scaduto'}})();
+class Auth extends Error{}
+async function api(path,o={}){const t=tok();if(!t)throw new Auth('Accesso Google scaduto');const r=await fetch(G_API+path,{...o,cache:'no-store',headers:{...(o.headers||{}),Authorization:'Bearer '+t}});
+ if(r.status===401){put('tok',null);throw new Auth('Accesso Google scaduto')}if(!r.ok){const e=new Error('Drive '+r.status);e.code=r.status;e.body=(await r.text().catch(()=>'')).slice(0,500);throw e}return r}
+const find=async(k,v)=>(await(await api('/drive/v3/files?q='+encodeURIComponent(`appProperties has { key='${k}' and value='${v}' } and trashed=false`)+'&orderBy=createdTime&pageSize=10&fields=files(id,md5Checksum)')).json()).files?.[0]||null;
+async function create(meta,type,data){if((data.byteLength||data.length||0)>4e6){const s=await api('/upload/drive/v3/files?uploadType=resumable&fields=id,md5Checksum',{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':type},body:JSON.stringify(meta)}),u=s.headers.get('Location');if(!u)throw Error('Caricamento del file grande non riuscito');const r=await fetch(u,{method:'PUT',headers:{'Content-Type':type},body:data});if(!r.ok)throw Error('Caricamento del file grande non riuscito ('+r.status+')');return r.json()}
+ const b='ponte'+Date.now();return(await api('/upload/drive/v3/files?uploadType=multipart&fields=id,md5Checksum',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`,data,`\r\n--${b}--`])})).json()}
+async function mkdir(k,v,name,parent){const f=await find(k,v);if(f)return f.id;return(await(await api('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',appProperties:{[k]:v},...(parent?{parents:[parent]}:{})})})).json()).id}
+const folder=()=>mkdir('mieapp','cartella','Mie APP (non toccare)'),attFolder=async()=>mkdir(K,'allegati',APP.name+' allegati',await folder());
+const pack=m=>JSON.stringify({app:K,v:1,dati:m});
+const unpack=t=>{const j=JSON.parse(t);if(j?.app!==K||!j.dati)throw 0;return j.dati};
+// ---- unione a tre vie: prima/qui/altro dispositivo ----
+const ids=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&x.id);
+function merge(b,m,r,c,k){if(stab(m)===stab(r)||stab(r)===stab(b))return clone(m);if(stab(m)===stab(b))return clone(r);
+ if(k==='aggiornato')return m||r;
+ if(k==='qty'&&[b,m,r].every(x=>typeof x==='number'))return Math.max(0,Math.round((r+m-b)*100)/100);
+ if(k==='mod')return Math.max(m||0,r||0);
+ if(Array.isArray(m)&&Array.isArray(r)){const B=Array.isArray(b)?b:[];
+  if(ids(m)&&ids(r)&&ids(B)){const by=(a,i)=>a.find(x=>x.id===i)??null,o=[];for(const i of new Set([...r,...m].map(x=>x.id))){const v=merge(by(B,i),by(m,i),by(r,i),c);if(v)o.push(v)}return o}
+  if([...m,...r,...B].every(x=>typeof x!=='object')||k==='rooms'||k==='links'||k==='listino'||k==='prodotti'||k==='log'){const S=a=>new Set(a.map(stab)),sb=S(B),sm=S(m),sr=S(r);return[...r.filter(x=>sm.has(stab(x))||!sb.has(stab(x))),...m.filter(x=>!sr.has(stab(x))&&!sb.has(stab(x)))]}}
+ else if(m&&r&&typeof m==='object'&&typeof r==='object'&&!Array.isArray(m)&&!Array.isArray(r)){const o={};for(const q of new Set([...Object.keys(m),...Object.keys(r)])){const v=merge(b?.[q],m[q],r[q],c,q);if(v!=null)o[q]=v}return o}
+ c.n++;return clone(c.loro?r:m)}
+const att2=a=>new Uint8Array(a);
+let schT=0;const sched=(ms=900)=>{clearTimeout(schT);schT=setTimeout(()=>sync(),ms)};
+async function sync(manual){if(syncing)return sched();if(!clientId()||!get('linked'))return paint();if(formOpen())return sched(1500);if(!navigator.onLine)return paint();
+ if(!tok()){if(manual)return login(false);if(get('need')||Date.now()-(+get('try')||0)<60000){gErr=gErr||'Accesso Google scaduto';return paint()}if(APP.fermo())return paint();return login(true)}
+ syncing=true;gErr='';paint();
+ try{let dir=null;
+  for(const id of[...pend]){const a=await attGet(id);if(!a){pend.delete(id);continue}if(!await find(K+'att',id)){dir=dir||await attFolder();await create({name:a.name||id,parents:[dir],appProperties:{[K+'att']:id}},a.type,att2(a.buf))}await attPut(id,a.buf,a.type,a.name,0);pend.delete(id);paint()}
+  for(let go=0;go<4;go++){const f=await find(K,'dati'),sent={},base2={};for(const p in dirty){sent[p]=dirty[p].n;base2[p]=clone(M[p]??null)}const ch=sync.ch||(sync.ch={});let out=null,md5;
+   if(!f){out=clone(M);md5=(await create({name:APP.name+' dati (non cancellare).json',parents:[await folder()],appProperties:{[K]:'dati'}},'application/json',pack(out))).md5Checksum}
+   else if(!Object.keys(sent).length&&f.md5Checksum===get('md5'))md5=f.md5Checksum;
+   else{const t=await(await api('/drive/v3/files/'+f.id+'?alt=media')).text();let rem;try{rem=unpack(t)}catch(e){throw Error("File su Drive non leggibile: non l'ho modificato")}
+    out=clone(rem);for(const p in sent){const b=dirty[p].b,m=M[p]??null,r=rem[p]??null,c={n:0};let v=merge(b,m,r,c);
+     if(c.n){const ck=p+stab(m)+stab(r);if(ch[ck]==null)ch[ck]=confirm('Questa voce è stata modificata in modo diverso anche da un altro dispositivo:\n\n'+APP.descr(p,m||r)+(m?'':'\n(eliminata qui)')+(r?'':"\n(eliminata sull'altro dispositivo)")+"\n\nOK = tieni le modifiche fatte QUI\nAnnulla = tieni quelle dell'ALTRO dispositivo");if(!ch[ck])v=merge(b,m,r,{n:0,loro:true})}
+     if(v)out[p]=v;else delete out[p]}
+    if(stab(out)!==stab(rem)){const now=await(await api('/drive/v3/files/'+f.id+'?fields=md5Checksum,trashed')).json();if(now.trashed||now.md5Checksum!==f.md5Checksum)continue;
+     md5=(await(await api('/upload/drive/v3/files/'+f.id+'?uploadType=media&fields=md5Checksum',{method:'PATCH',headers:{'Content-Type':'application/json'},body:pack(out)})).json()).md5Checksum}else md5=f.md5Checksum}
+   if(out){while(formOpen())await new Promise(r=>setTimeout(r,300));const cur=clone(out);for(const p in sent)if(dirty[p]?.n===sent[p])delete dirty[p];for(const p in dirty){const b0=p in sent?base2[p]:dirty[p].b,v=merge(b0,M[p]??null,out[p]??null,{n:0});if(v)cur[p]=v;else delete cur[p];dirty[p].b=clone(out[p]??null)}
+    const chg=[...new Set([...Object.keys(M),...Object.keys(cur)])].filter(p=>stab(M[p])!==stab(cur[p]));M=cur;base=out;persist();if(chg.length)emit(chg)}
+   for(const id of[...trash]){const x=await find(K+'att',id);if(x)await api('/drive/v3/files/'+x.id+'?fields=id',{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"trashed":true}'});trash.delete(id);put('cestino',trash.size?JSON.stringify([...trash]):null)}
+   put('md5',md5||null);lastOk=Date.now();put('ok',String(lastOk));sync.ch=null;
+   if(!get('mail'))api('/drive/v3/about?fields=user(emailAddress)').then(r=>r.json()).then(j=>{if(j.user?.emailAddress){put('mail',j.user.emailAddress);paint()}}).catch(()=>{});
+   syncing=false;paint();if(Object.keys(dirty).length||pend.size)sched();return}
+  throw Error('Dati in modifica altrove: riprova')}
+ catch(e){syncing=false;if(e instanceof Auth)return sync(manual);gErr=e.code===403?(/accessNotConfigured|SERVICE_DISABLED|has not been used/.test(e.body||'')?'API Google Drive non attivata nel progetto':/storageQuota/.test(e.body||'')?'Spazio su Google Drive esaurito':"Drive ha rifiutato l'accesso"):e instanceof TypeError?'Drive non raggiungibile':e.message;paint();if(navigator.onLine)sched(60000)}}
+// ---- copia di sicurezza completa (dati e allegati) ----
+const b64=buf=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=ko;r.readAsDataURL(new Blob([buf]))});
+const attIds=()=>{if(APP.att)return APP.att(M);const o={};const w=v=>{if(Array.isArray(v))v.forEach(w);else if(v&&typeof v==='object'){if(Array.isArray(v.att))v.att.forEach(a=>a?.id&&(o[a.id]=a));Object.values(v).forEach(w)}};w(M);return o};
+async function esporta(){const m=t=>$('gmsg').textContent=t;m('Preparo il backup…');const A={},no=[];for(const[id,a]of Object.entries(attIds())){try{const b=await blob(id);A[id]={name:a.name,type:a.type||b.type,b64:await b64(b)}}catch(e){no.push(a.name||id)}}
+ const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ if($('gdlg').open)$('gdlg').close();try{await downloads.save({filename:`${APP.name} backup ${day}.json`,data:JSON.stringify({app:K,v:1,dati:M,allegati:A})});m(no.length?'⚠ Backup salvato, ma senza questi allegati: '+no.join(', '):'Backup completo pronto.')}catch(e){m('Backup annullato.')}if(!$('gdlg').open)$('gdlg').showModal()}
+async function importa(f){const m=t=>$('gmsg').textContent=t;let j;try{j=JSON.parse(await f.text());if(j.app!==K||!j.dati)throw 0}catch(e){return m(APP.altro?.(j)||'Questo file non è un backup di '+APP.name+'.')}
+ const n=Object.keys(j.dati).length,c=Object.keys(M).length,A=Object.entries(j.allegati||{});if(c&&!confirm(`Nell'app ci sono già ${c} schede. Vuoi SOSTITUIRLE tutte con le ${n} del backup?`))return m('Importazione annullata.');
+ m('Importo…');try{for(const[id,a]of A){trash.delete(id);const s=atob(a.b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);await attPut(id,u.buffer,a.type,a.name,1)}
+  for(const p of Object.keys(M))if(!j.dati[p])write(p,null);for(const p in j.dati)write(p,j.dati[p]);m(`Importate ${n} schede e ${A.length} allegati.`+(get('linked')?' Chiudi questa finestra per inviarli a Drive.':''))}catch(e){m('Importazione non completata: '+(e.message||e))}paint()}
+// ---- interfaccia ----
+function setup(){$('gcid').value=clientId()||APP.altriCid();paint();if(!$('gdlg').open)$('gdlg').showModal()}
+function paint(){if(!$('gst'))return;const n=Object.keys(dirty).length+pend.size,l=get('linked');let t,b='';
+ if(storeBad)t='⚠ Memoria piena: esporta subito un backup';else if(!clientId()||!l)t=l?'Manca l\'ID client':'Dati solo su questo dispositivo',b='Collega Google Drive';
+ else if(syncing)t='Sincronizzazione…'+(pend.size?` ${pend.size} file da inviare`:'');else if(gErr)t='⚠ '+gErr+(n?` · ${n} da inviare`:''),b=tok()?'Riprova':'Accedi con Google';
+ else if(!navigator.onLine)t='Senza connessione'+(n?` · ${n} da inviare`:'');else if(n)t=n+' modifiche da inviare…',b='Invia ora';else t=lastOk?'✓ Su Drive alle '+new Date(lastOk).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'Collegamento…',b='Aggiorna';
+ $('gst').textContent=t;$('gbtn').textContent=b;$('gbtn').hidden=!b;$('ginfo').textContent=(l&&get('mail')?'Collegato come '+get('mail')+'. ':'')+t;$('gset').hidden=!!l&&!!clientId()||!!LINKID;$('glog').hidden=!LINKID||!!l;$('glink').hidden=!!LINKID;$('gerr2').textContent=gErr;$('gout').hidden=!l;$('guri').value=redir()}
+document.addEventListener('DOMContentLoaded',()=>{
+ $('gbtn').onclick=()=>clientId()&&get('linked')?sync(true):clientId()?login(false):setup();$('gopt').onclick=setup;$('gclose').onclick=()=>{$('gdlg').close();sched(200)};
+ $('gcopy').onclick=async()=>{try{await navigator.clipboard.writeText(redir());$('gcopy').textContent='Copiato ✓'}catch(e){$('guri').select()}};
+ $('gsave').onclick=()=>{const v=$('gcid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v))return $('gerr').textContent="L'ID client deve finire con .apps.googleusercontent.com";put('cid',v);login(false)};
+ $('gout').onclick=()=>{const n=Object.keys(dirty).length+pend.size;if(!confirm((n?`Ci sono ${n} modifiche non ancora inviate. `:'')+'Scollegare Google Drive da questo dispositivo? I dati restano sia su Drive sia qui.'))return;for(const k of['tok','linked','mail','md5','ok','need'])put(k,null);lastOk=0;gErr='';paint()};
+ $('glogB').onclick=()=>login(false);$('glinkB').onclick=async()=>{const v=$('gcid').value.trim()||clientId();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v))return $('glinkM').textContent="Prima incolla l'ID client qui sopra: deve finire con .apps.googleusercontent.com";const u=redir()+'#id='+v;$('glinkT').value=u;$('glinkT').hidden=false;try{await navigator.clipboard.writeText(u);$('glinkM').textContent='Link copiato: mandalo sul telefono.'}catch(e){$('glinkT').select();$('glinkM').textContent='Copia il link dalla casella.'}};
+ $('gexp').onclick=esporta;$('gimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await importa(f)};paint();sync()});
+addEventListener('online',()=>sched(300));addEventListener('offline',paint);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sched(300)});setInterval(()=>{if(!document.hidden&&tok())sched(0)},120000);
+addEventListener('storage',e=>{if(e.key!==K+'_dati'&&e.key!==K+'_dirty')return;const o=M;M=jp(get('dati'),{});dirty=jp(get('dirty'),{});seqN=Math.max(seqN,...Object.values(dirty).map(x=>x.n||0));rebase();if(stab(o)!==stab(M))emit();paint()});
+navigator.storage?.persist?.().catch(()=>{});
+})();
+</script>
+</head>
+<body>
+<div id="gbar"><span id="gst">Collegamento…</span><button id="gbtn" hidden></button><button id="gopt" aria-label="Google Drive e backup">⚙</button></div>
+<dialog id="gdlg" class="gd"><h2>Google Drive e backup</h2><p id="ginfo"></p>
+<div id="glog" hidden><p>Le ricette si salvano nel tuo Google Drive, in un file a cui accede solo questa app.</p><button type="button" class="p" id="glogB">Accedi con Google</button><p class="gerr" id="gerr2"></p></div>
+<div id="gset"><ol><li>Apri <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Client</a> nel progetto Google già creato per LAVORO e clicca su <b>Client web 1</b>.</li>
+<li>In <b>URI di reindirizzamento autorizzati</b> premi <b>Aggiungi URI</b>, incolla questo indirizzo e salva. Lascia anche gli altri.<input id="guri" readonly aria-label="Indirizzo da copiare"><button type="button" id="gcopy">Copia indirizzo</button></li>
+<li>Controlla o incolla qui lo stesso <b>ID client</b> usato per LAVORO.<input id="gcid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="esempio: 1234-abcd.apps.googleusercontent.com" aria-label="ID client"></li></ol>
+<button type="button" class="p" id="gsave">Salva e accedi con Google</button><p class="gerr" id="gerr"></p></div>
+<div id="glink"><h3>Installare l'app su un altro telefono</h3><p>Crea il link da mandare. Chi lo apre accede con il suo account Google e ha un ricettario suo, separato da questo.</p><div class="r"><button type="button" id="glinkB">Crea e copia il link</button></div><input id="glinkT" readonly hidden aria-label="Link da mandare"><p id="glinkM" role="status"></p></div>
+<h3>Backup completo</h3><p>Contiene tutte le ricette con le foto e la lista della spesa.</p><div class="r"><button type="button" id="gexp">Esporta backup</button><label class="gl">Importa backup<input type="file" id="gimp" accept=".json,application/json" hidden></label></div><p id="gmsg" role="status"></p>
+<div class="r"><button type="button" id="gout">Scollega questo dispositivo</button><button type="button" class="p" id="gclose">Chiudi</button></div></dialog>
+<dialog id="gfile" class="gd"><h2>File pronto</h2><p id="gfileN"></p><div class="r"><button type="button" id="gfileX">Annulla</button><button type="button" class="p" id="gfileS">Apri o salva</button></div></dialog>
+<iframe id="ricF" title="Ricettario" allow="screen-wake-lock; fullscreen; clipboard-write; web-share"></iframe>
+<script type="text/plain" id="ricT"><!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ricette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gabarito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1420);--ink:light-dark(#14203a,#eef2fa);--mut:light-dark(#566079,#a5b0c8);--card:light-dark(#fff,#182134);--line:light-dark(#d5ddec,#2d3a55);--blu:#1f4fa3;--blt:light-dark(#1f4fa3,#9dbdf7);--soft:light-dark(#e9f0fc,#1d2a45);--pom:#d8341f;--pomt:light-dark(#b92713,#ff8a76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;font-weight:800;line-height:1.1;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pom);outline-offset:2px}
+.wrap{max-width:960px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<\script>window.claude=parent.claude;<\/script>
+</head>
+<body>
+<style>
+.top{color:#fff;background:repeating-linear-gradient(0deg,#ffffff24 0 22px,transparent 22px 44px),repeating-linear-gradient(90deg,#ffffff24 0 22px,transparent 22px 44px),var(--blu);overflow:hidden}
+.top .wrap{position:relative;height:172px}
+.top h1{position:absolute;left:max(4vw,16px);bottom:14px;font-size:clamp(28px,8.2vw,52px);background:var(--blu);padding:4px 14px 8px;border-radius:12px;margin-left:-6px}
+.top svg{position:absolute;right:12px;bottom:12px;width:calc(55vw - 45px);height:auto}@media(min-width:600px){.top .wrap{height:200px}.top svg{right:4vw;bottom:12px;width:315px}}
+.home{position:absolute;left:max(4vw,16px);top:16px;background:#fff;color:var(--blu);border:0;border-radius:999px;padding:8px 18px;font-weight:700;min-height:44px}
+.sub{margin:0;background:#173d80;color:#fff;font-weight:700;font-size:min(19px,calc((100vw - 20px)/30));line-height:1.3;padding:12px 0;white-space:nowrap}@media(max-width:640px){.sub .wrap{padding:0 10px}}.sub .wrap{display:block}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:14px 0}
+.tab{min-height:52px;border:2px solid var(--blu);background:var(--card);color:var(--blt);border-radius:12px;font-weight:700;font-size:clamp(13px,3.5vw,16px);padding:4px 2px}
+.tab.on{background:var(--blu);color:#fff}
+#sync{font-size:13px;color:var(--mut);margin:10px 0 0}
+</style>
+<header class="top"><div class="wrap">
+  <svg viewBox="-128 32 376 182" aria-hidden="true">
+    <ellipse cx="60" cy="197" rx="184" ry="14" fill="#0b2352" opacity=".5"/>
+    <g transform="translate(-124 88) scale(1.1)">
+    <path d="M52 84h16l6 16H46z" fill="#c9d6ee"/><path d="M60 84h8l6 16H60z" fill="#a9bbdc"/>
+    <path d="M17 42v32c0 6 19 10 43 10s43-4 43-10V42z" fill="#e9b565"/><path d="M84 42v39c12-2 19-4 19-7V42z" fill="#cf9443"/>
+    <path d="M17 56c0 6 19 10 43 10s43-4 43-10v6c0 6-19 10-43 10s-43-4-43-10z" fill="#d8341f"/>
+    <ellipse cx="60" cy="40" rx="43" ry="12" fill="#fff"/><path d="M17 40c0 13 3 14 7 14s4-5 8-4 3 11 8 11 4-7 9-7 4 11 10 11 5-9 10-9 4 7 9 6 4-9 9-10 4 5 8 4 8-3 8-16c0 7-19 12-43 12S17 47 17 40z" fill="#fff"/><path d="M17 40c0 7 19 12 43 12s43-5 43-12" fill="none" stroke="#dbe5f6" stroke-width="2"/>
+    <ellipse cx="60" cy="80" rx="54" ry="6" fill="#f4f8ff" opacity="0"/><path d="M5 78c0 5 25 9 55 9s55-4 55-9c-9 4-30 6-55 6S14 82 5 78z" fill="#f4f8ff"/>
+    <g id="fr"><path d="M60 38c-8 0-13-9-11-15 2-5 9-5 11-3 2-2 9-2 11 3 2 6-3 15-11 15z" fill="#d8341f"/><path d="M52 21c3-5 6-3 8-7 2 4 5 2 8 7-3 2-6 0-8 2-2-2-5 0-8-2z" fill="#3d8b37"/><g fill="#ffd9a0"><circle cx="55" cy="27" r="1.300"/><circle cx="64" cy="28" r="1.300"/><circle cx="59" cy="33" r="1.300"/></g></g>
+    <use href="#fr" x="-25" y="4"/><use href="#fr" x="25" y="4"/></g>
+    <path d="M152 42h28v30c0 14 22 20 22 42v70a12 12 0 0 1-12 12h-48a12 12 0 0 1-12-12v-70c0-22 22-28 22-42z" fill="#e6eefb"/>
+    <path d="M136 112h60v70a8 8 0 0 1-8 8h-44a8 8 0 0 1-8-8z" fill="#7b2d12"/><path d="M176 112h20v70a8 8 0 0 1-8 8h-12z" fill="#5c1f0b"/>
+    <rect x="154" y="36" width="24" height="18" rx="3" fill="#c08a52"/><rect x="168" y="36" width="10" height="18" rx="3" fill="#9c6b3a"/>
+    <rect x="140" y="128" width="52" height="36" rx="3" fill="#fff"/><path d="M149 140h34M154 151h24" stroke="#1f4fa3" stroke-width="4" stroke-linecap="round"/><path d="M142 104v80" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+    <rect x="26" y="96" width="98" height="102" rx="16" fill="#e6eefb"/><path d="M33 112h84v70a10 10 0 0 1-10 10H43a10 10 0 0 1-10-10z" fill="#f08a1c"/><path d="M96 112h21v70a10 10 0 0 1-10 10H96z" fill="#cf6a0c"/>
+    <path d="M24 92c-6-26 14-34 51-34s57 8 51 34c-8 8-14-2-21 4s-14 4-20-1-14 6-22 0-13 5-20 0-13 4-19-3z" fill="#d8341f"/><path d="M100 61c20 4 30 12 26 31-8 8-14-2-21 4z" fill="#ac2312"/>
+    <g fill="#fff"><circle cx="48" cy="72" r="4"/><circle cx="74" cy="67" r="4"/><circle cx="62" cy="84" r="4"/><circle cx="90" cy="82" r="4"/><circle cx="110" cy="74" r="4"/></g>
+    <rect x="46" y="126" width="58" height="40" rx="3" fill="#fff"/><path d="M56 139h38M62 152h26" stroke="#1f4fa3" stroke-width="4" stroke-linecap="round"/><path d="M39 118v60" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+  </svg>
+  <button class="home" id="btnHome">Home</button>
+  <h1>Ricettario</h1>
+</div></header>
+<p class="sub"><span class="wrap">Torte, confetture, liquori, conserve ed altro ancora fatto in casa</span></p>
+<main class="wrap">
+  <p id="sync" role="status">Caricamento delle ricette…</p>
+  <nav class="tabs" aria-label="Sezioni">
+    <button class="tab" data-v="form">Inserisci</button><button class="tab" data-v="cerca">Cerca</button><button class="tab" data-v="spesa">Spesa</button><button class="tab" data-v="gest">Gestione</button>
+  </nav>
+  <div id="view"></div>
+</main>
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--soft);border-radius:14px;padding:12px 4px;margin-bottom:14px;text-align:center}
+.stats b{display:block;font:800 30px/1 Gabarito,sans-serif;color:var(--blt)}.stats span{font-size:13px;color:var(--mut)}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 12px;margin:0 -3px}
+.pick{flex:none;min-height:44px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:600}.pick.on{background:var(--blu);border-color:var(--blu);color:#fff}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:12px;padding-bottom:40px}
+.rc{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);min-height:104px}
+.rc .open{display:grid;text-align:left;border:0;background:none;padding:0;align-items:stretch}
+.ph{background:var(--blu);color:#fff;display:grid;place-items:center;font:800 40px/1 Gabarito,sans-serif;overflow:hidden;position:relative}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph.ic{background:light-dark(#dfe9fa,#2c3f66)}.tl{position:absolute;inset:0;width:100%;border:0;background:none;color:inherit;padding:0;font:inherit;display:grid;place-items:center;align-content:center;gap:6px}.tl small{font:600 13px/1 Figtree,sans-serif}.tl svg{width:76px;height:76px}
+.bd{position:absolute;right:0;bottom:0;width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:end}.bd span{width:28px;height:28px;margin:0 5px 5px 0;border-radius:50%;background:#fff;color:#1f4fa3;display:grid;place-items:center;box-shadow:0 1px 4px #0005}.bd svg{width:16px;height:16px}
+.ics{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.ics button{border:2px solid var(--line);background:light-dark(#eef4fe,#22304f);border-radius:12px;padding:8px 2px;font-size:13px;font-weight:600;display:grid;justify-items:center;gap:4px;line-height:1.2}.ics button.on{border-color:var(--pom)}.ics svg{width:46px;height:46px}
+.dlg label.btn{display:inline-grid;place-items:center;position:relative;overflow:hidden;cursor:pointer}.dlg label.btn input{position:absolute;inset:0;opacity:0;height:100%}
+.rc .tx{padding:12px;align-self:center}.rc h3{font-size:18px}.mut{color:var(--mut);font-size:14px;margin:0}
+.fav{border:0;background:none;min-height:48px;display:grid;place-items:center;color:var(--mut)}.fav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}.fav.on{color:var(--pom)}.fav.on svg{fill:currentColor}
+.empty{padding:32px 18px;text-align:center;background:var(--soft);border-radius:16px;margin-bottom:40px;display:grid;gap:10px;justify-items:center}.empty p{margin:0;max-width:42ch}
+.frm{display:grid;gap:14px;max-width:660px;padding-bottom:40px}.frm label,.lb{display:grid;gap:4px;font-weight:600;font-size:15px}
+.r2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+input,select,textarea{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);min-height:48px;width:100%;font-weight:400}
+textarea{min-height:150px;line-height:1.5;resize:vertical}
+input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--blu);flex:none;margin:0}
+.btn{min-height:46px;border-radius:12px;border:2px solid var(--blu);background:var(--blu);color:#fff;font-weight:700;padding:8px 18px}.btn.o{background:transparent;color:var(--blt)}.btn.r{background:transparent;border-color:var(--pom);color:var(--pomt)}.btn:disabled{opacity:.4}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.sq{width:46px;padding:0;font-size:20px;flex:none}
+.big{position:relative;border-radius:16px;overflow:hidden;background:var(--blu);aspect-ratio:16/9;margin-bottom:14px}.big img{width:100%;height:100%;object-fit:cover;display:block}
+.det h2{font-size:clamp(30px,8vw,42px)}.det h3,.gs h3{font-size:22px;margin:26px 0 8px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 16px;color:var(--mut)}.facts b{color:var(--ink)}
+.por{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:10px 12px;flex-wrap:wrap}.por b{font:800 24px/1 Gabarito,sans-serif;min-width:1.6em;text-align:center}.por span{flex:1 1 100px;font-weight:600}
+.ing,.ste,.log{list-style:none;padding:0;margin:8px 0}.ing li,.log li{border-bottom:1px solid var(--line)}
+.ing label{display:flex;gap:12px;align-items:center;min-height:48px;padding:6px 0;cursor:pointer}.ing input:checked+span,.ste input:checked+span{text-decoration:line-through;color:var(--mut)}
+.ing .hd{font-weight:700;color:var(--blt);padding:14px 0 6px}
+.ing li.il{display:flex;align-items:center;gap:8px}.ing li.il label{flex:1}.ch{flex:none;min-height:44px;max-width:42%;border:0;background:none;color:var(--mut);font-size:14px;font-weight:600;line-height:1.2;text-align:right;padding:4px 0 4px 6px;text-decoration:underline;text-underline-offset:3px}.ch small{display:block;font-size:13px;font-weight:400}.ch.ok{color:light-dark(#2c6e27,#8fd487);text-decoration:none}.ch.no{color:var(--pomt);text-decoration:none}
+.ste label{display:flex;gap:12px;padding:12px 0;font-size:18px;cursor:pointer}.ste input{margin-top:2px}
+.log li{padding:10px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.row{display:flex;gap:6px;align-items:center;padding:4px 0}
+.row .btn{flex:none}.lots{background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:14px}.lots h3{font-size:18px;margin-bottom:4px}.lots button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;align-items:center;border:0;background:none;text-align:left;padding:4px 0}.lots button b{color:var(--blt);text-align:right}.por input{width:76px;padding:10px 4px;text-align:center;font-weight:700}
+.shotb{background:var(--soft);border-radius:14px;padding:14px;display:grid;gap:10px}.shotb h3{font-size:20px;margin:0}.shotb label.btn{display:inline-grid;place-items:center;cursor:pointer;position:relative;overflow:hidden}.shotb label.btn input{position:absolute;inset:0;opacity:0;height:100%}.shotb label.btn:focus-within{outline:3px solid var(--pom);outline-offset:2px}
+.pgs{display:flex;gap:8px;flex-wrap:wrap}.pgs div{position:relative}.pgs .dc{display:grid;place-items:end start;width:110px;height:110px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);padding:10px;font-size:13px;font-weight:600;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}.pgs img{height:110px;border-radius:8px;display:block}.pgs button{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;border-radius:50%;background:var(--pom);color:#fff;font-size:22px}
+.cw{position:relative;justify-self:center;width:fit-content;touch-action:none;user-select:none;-webkit-user-select:none}.cw img{display:block;max-width:100%;max-height:52vh}.cb{position:absolute;border:3px solid #fff;outline:2px solid var(--pom);cursor:move;touch-action:none}.cb i{position:absolute;width:44px;height:44px;touch-action:none}.cb i::after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--pom);border:3px solid #fff}.cb .nw{left:-22px;top:-22px}.cb .se{right:-22px;bottom:-22px}
+.bar{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}.wk{border:0;background:var(--soft);border-radius:12px;min-height:46px;padding:8px 14px;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;text-align:left}.wk::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--mut);flex:none}.wk.on::before{background:#2f9e44}#vid{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.pre{white-space:pre-wrap;margin:0;overflow-wrap:anywhere}
+.cols{display:grid;gap:0 36px}@media(min-width:760px){.cols{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+.dlg{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:16px;z-index:9}.dlg.on{display:grid}.dlg>div{background:var(--bg);border-radius:18px;padding:20px;width:min(440px,100%);display:grid;gap:14px;max-height:90%;overflow:auto}
+.toast{position:fixed;left:16px;right:16px;bottom:24px;margin:auto;width:fit-content;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10}.toast.on{opacity:1}
+</style>
+<video id="vid" playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div id="dlgIn"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<\script>
+// Ricalcolo dosi: riconosce la quantità a inizio riga ("200 g farina") o in fondo ("Farina 00 200 g")
+const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
+const NUM='(?:\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d{1,3}(?:\\.\\d{3})+(?!\\d)|\\d+(?:[.,]\\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔])';
+const UN='(?:kg|hg|mg|gr?|grammi|chil[oi]|etti|etto|ml|cl|dl|lt?|litr[oi]|cucchiai(?:o|ni|no)?|tazz[ae]|bicchier[ei]|pizzic(?:o|hi)|spicchi?o?|fett[ae]|foglie?|bustin[ae]|uov[ao]|pz|pezz[oi])\\.?';
+function toN(s){s=s.trim();let m;if(m=s.match(/^(\d+)\s+(\d+)\/(\d+)$/))return +m[1]+m[2]/m[3];if(m=s.match(/^(\d+)\/(\d+)$/))return m[1]/m[2];
+  if(/^\d{1,3}(\.\d{3})+$/.test(s))return +s.replace(/\./g,'');const l=s.slice(-1);if(FR[l])return (+s.slice(0,-1)||0)+FR[l];return +s.replace(',','.')}
+function outN(n){const k=n>=100?1:n>=10?10:100;return (Math.round(n*k)/k).toLocaleString('it-IT',{maximumFractionDigits:2})}
+let LQ=null;function qty(t){LQ=null;scale(t,2);return LQ}
+function scale(t,f){if(f===1)return t;const go=s=>{const n=toN(s);if(n>0&&LQ==null)LQ=n;return n>0&&isFinite(n)?outN(n*f):s};let m;
+  if(m=t.match(new RegExp('^(\\s*(?:circa\\s+)?)('+NUM+')(?:(\\s*[-–]\\s*)('+NUM+'))?(?![\\d%°])(.*)$','i')))return m[1]+go(m[2])+(m[4]?m[3]+go(m[4]):'')+m[5];
+  if(m=t.match(new RegExp('^(.*[\\s:(])('+NUM+')(\\s*'+UN+'\\)?\\s*)$','i')))return m[1]+go(m[2])+m[3];
+  if((m=t.match(/^(.*\S[\s:]+)([1-9]\d*)\s*$/))&&!/(tipo|n\.?|numero)[\s:]*$/i.test(m[1]))return m[1]+go(m[2]);
+  return t}
+<\/script>
+<\script>
+{
+const $=i=>document.getElementById(i),V=$('view'),LK='ricette_app_locale',DK='ricette_app_bozza';
+const CATS=['Torte','Marmellate','Confetture','Gelatine','Liquori','Sciroppi','Salse e passate','Sottaceti','Sottoli','Altro'],UM=['vasetti','bottiglie','litri','kg','pezzi','persone'];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const p2=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const fmt=s=>String(s||'').split('-').reverse().join('/');
+const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const tm=m=>{m=+m||0;return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')};
+const plus=(s,g,m)=>{const[y,a,d]=s.split('-').map(Number),x=new Date(y,a-1+(m||0),d+(g||0));return x.getFullYear()+'-'+p2(x.getMonth()+1)+'-'+p2(x.getDate())};
+const gap=s=>{const f=t=>{const[y,m,d]=t.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((f(s)-f(today()))/864e5)};
+const gg=n=>n===1?'1 giorno':n+' giorni',mm=n=>+n===1?'1 mese':n+' mesi';
+const base=r=>+r.resa||+r.por||1,ums=r=>r.um||(r.por?'persone':'vasetti');
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S={},col=null,assets=null,mode='wait',pend={},chain=Promise.resolve();
+let cur='home',curId=null,hcat='',flt={q:'',cat:'',t:'',fav:false},draft=null,shot=null,view={};
+
+const recs=()=>Object.keys(S).filter(k=>k.startsWith('r_')).map(k=>S[k]).sort((a,b)=>String(a.name).localeCompare(String(b.name),'it'));
+const cats=()=>S.ricettario?.cats||CATS,units=()=>S.ricettario?.um||UM,setG=o=>put('ricettario',{...(S.ricettario||{}),cats:cats(),um:units(),...o}),shop=()=>S.spesa?.items||[];
+const st=t=>$('sync').textContent=t;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
+function dlg(h){$('dlgIn').innerHTML=h;$('dlg').classList.add('on')}
+const shut=()=>$('dlg').classList.remove('on');
+$('dlg').onclick=e=>{if(e.target===$('dlg'))shut()};
+function ask(t,yes,ok){dlg(`<h3>${esc(t)}</h3><div class="btns"><button class="btn r" id="dy">${esc(yes)}</button><button class="btn o" id="dn">Annulla</button></div>`);$('dy').onclick=()=>{shut();ok()};$('dn').onclick=shut;$('dn').focus()}
+
+function put(k,v){ // v null = elimina
+  if(mode==='wait'){toast('Attendi: le ricette si stanno ancora caricando');return false}
+  if(v)S[k]=JSON.parse(JSON.stringify(v));else delete S[k];
+  if(mode==='local'){ls.set(LK,S);return true}
+  const val=S[k];pend[k]=(pend[k]||0)+1;
+  chain=chain.then(()=>v?col.doc(k).set(val):col.doc(k).delete()).then(()=>st(''))
+   .catch(e=>{st('Salvataggio non riuscito: controlla la connessione e salva di nuovo');toast(e&&e.code==='memoria-piena'?'Spazio esaurito':'Salvataggio non riuscito')}).then(()=>{pend[k]--});
+  return true}
+
+const heart='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.500A5 5 0 0 1 12 6.500a5 5 0 0 1 9.500 2C21.500 12 19 15.500 12 20.500z"/></svg>';
+const ICO={
+torta:['Torta','<path d="M8 28v18c0 4 11 7 24 7s24-3 24-7V28z" fill="#e9b565"/><path d="M8 37c0 4 11 7 24 7s24-3 24-7v4c0 4-11 7-24 7S8 45 8 41z" fill="#d8341f"/><path d="M8 27c0 9 3 8 5 8s3-3 5-2 3 6 6 6 3-4 6-4 3 5 6 5 3-5 6-5 3 3 6 2 2-5 4-5 4 0 4-5z" fill="#fff"/><ellipse cx="32" cy="27" rx="24" ry="7" fill="#fff" stroke="#dbe5f6"/><circle cx="32" cy="18" r="6" fill="#d8341f"/><path d="M32 13c1-4 4-6 7-6" stroke="#3d8b37" stroke-width="2.500" fill="none"/>'],
+biscotti:['Biscotti','<circle cx="26" cy="36" r="19" fill="#d99a4e"/><circle cx="26" cy="34" r="18" fill="#e9b565"/><g fill="#6b3a1f"><circle cx="19" cy="28" r="3"/><circle cx="30" cy="25" r="2.500"/><circle cx="24" cy="39" r="3"/><circle cx="35" cy="36" r="2.500"/></g><circle cx="48" cy="20" r="11" fill="#e9b565"/><g fill="#6b3a1f"><circle cx="45" cy="18" r="2"/><circle cx="51" cy="22" r="2"/></g>'],
+vasetto:['Confettura','<rect x="13" y="20" width="38" height="37" rx="7" fill="#c9d9f4"/><path d="M16 28h32v22a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4z" fill="#f08a1c"/><path d="M11 20c-2-9 6-12 21-12s23 3 21 12c-4 3-6-1-9 1s-6 2-8 0-6 2-9 0-5 2-8 0-5 1-8-1z" fill="#d8341f"/><rect x="21" y="34" width="22" height="13" rx="2" fill="#fff"/><g fill="#fff"><circle cx="22" cy="14" r="2"/><circle cx="33" cy="12" r="2"/><circle cx="43" cy="15" r="2"/></g>'],
+bottiglia:['Liquore','<path d="M27 10h10v12c0 5 9 8 9 16v15a5 5 0 0 1-5 5H23a5 5 0 0 1-5-5V38c0-8 9-11 9-16z" fill="#c9d9f4"/><path d="M21 37h22v15a3 3 0 0 1-3 3H24a3 3 0 0 1-3-3z" fill="#7b2d12"/><rect x="27" y="5" width="10" height="7" rx="1.500" fill="#b07a44"/><rect x="22" y="41" width="20" height="9" rx="1.500" fill="#fff"/>'],
+suppli:['Supplì','<ellipse cx="32" cy="52" rx="27" ry="6" fill="#c9d9f4"/><ellipse cx="23" cy="36" rx="12" ry="16" fill="#d98324" transform="rotate(-18 23 36)"/><ellipse cx="42" cy="37" rx="12" ry="16" fill="#e8973a" transform="rotate(16 42 37)"/><ellipse cx="42" cy="37" rx="7.500" ry="11" fill="#fff3d6" transform="rotate(16 42 37)"/><circle cx="42" cy="37" r="4" fill="#d8341f"/><g fill="#f7c57c"><circle cx="19" cy="28" r="1.500"/><circle cx="26" cy="34" r="1.500"/><circle cx="20" cy="40" r="1.500"/><circle cx="25" cy="26" r="1.500"/></g>'],
+pasta:['Pasta','<path d="M6 34h52c0 13-9 21-26 21S6 47 6 34z" fill="#1f4fa3"/><g fill="none" stroke="#f2b93b" stroke-width="4" stroke-linecap="round"><path d="M12 33c0-14 16-16 18-4M22 33c0-20 22-20 22-1M36 32c1-12 16-11 16 1"/></g><circle cx="33" cy="22" r="7" fill="#d8341f"/><path d="M33 16c2-6 7-7 10-6-1 5-5 7-10 6z" fill="#3d8b37"/>'],
+riso:['Riso','<path d="M10 33c0-13 10-20 22-20s22 7 22 20z" fill="#fff" stroke="#c9d6ee"/><g stroke="#b9c7e2" stroke-width="2" stroke-linecap="round"><path d="M20 25l3-2M30 20l3 1M40 24l2 3M27 28l3-1M36 30l3-1"/></g><path d="M6 33h52c0 13-9 22-26 22S6 46 6 33z" fill="#d8341f"/>'],
+pentola:['Zuppa','<rect x="4" y="28" width="56" height="7" rx="3.500" fill="#173d80"/><path d="M11 26h42v21a8 8 0 0 1-8 8H19a8 8 0 0 1-8-8z" fill="#1f4fa3"/><path d="M9 25c2-8 12-11 23-11s21 3 23 11z" fill="#4f7fd0"/><circle cx="32" cy="11" r="4" fill="#173d80"/>'],
+pane:['Pane','<path d="M6 34c0-12 12-18 26-18s26 6 26 18c0 9-3 15-8 15H14c-5 0-8-6-8-15z" fill="#cf8a3c"/><path d="M9 33c0-9 11-14 23-14s23 5 23 14c0 5-46 5-46 0z" fill="#e5a95c"/><g stroke="#fbe3bd" stroke-width="3.500" stroke-linecap="round"><path d="M20 23l5 9M31 21l5 10M42 22l4 9"/></g>'],
+pizza:['Pizza','<path d="M8 16c14-9 34-9 48 0L32 58z" fill="#f7cb57"/><path d="M6 17C20 5 44 5 58 17l-3 6C41 13 23 13 9 23z" fill="#cf8a3c"/><g fill="#d8341f"><circle cx="25" cy="26" r="5"/><circle cx="39" cy="25" r="5"/><circle cx="32" cy="40" r="5"/></g><path d="M30 31c3-2 6-1 7 1-3 2-6 1-7-1z" fill="#3d8b37"/>'],
+carne:['Carne','<path d="M10 34C8 20 20 9 36 11c14 2 21 12 18 22-3 9-13 7-19 13-6 7-23 5-25-12z" fill="#a8321f"/><path d="M15 32c-1-10 8-17 20-15 10 1 15 8 13 14-2 6-10 5-17 11-5 4-15 1-16-10z" fill="#d9604a"/><circle cx="37" cy="26" r="5.500" fill="#fff3e6"/><circle cx="37" cy="26" r="2.500" fill="#e0b9a0"/>'],
+pesce:['Pesce','<path d="M4 33c10-16 30-18 42-3l12-10v26L46 36C34 50 14 49 4 33z" fill="#5b8fd9"/><path d="M4 33c10 16 30 17 42 3-14 5-28 5-42-3z" fill="#3a6dba"/><circle cx="15" cy="30" r="3" fill="#fff"/><circle cx="15" cy="30" r="1.500" fill="#14203a"/><path d="M25 24c4 6 4 12 0 18" stroke="#fff" stroke-width="2" fill="none"/>'],
+verdura:['Verdura','<path d="M20 24c8-7 18-3 20 4L16 58c-4 2-8-1-7-5z" fill="#f08a1c" transform="rotate(8 24 40)"/><g stroke="#c9660c" stroke-width="2" stroke-linecap="round"><path d="M20 36l6 3M17 45l5 3"/></g><path d="M31 22c-3-9 2-15 8-17 1 7-1 12-3 15 5-7 12-8 18-5-3 6-10 9-16 9 6 0 11 3 13 8-8 2-15-1-20-10z" fill="#3d8b37"/>'],
+frutta:['Frutta','<path d="M32 20c-6-5-22-4-22 13 0 14 10 24 16 24 3 0 4-1 6-1s3 1 6 1c6 0 16-10 16-24 0-17-16-18-22-13z" fill="#d8341f"/><path d="M17 32c0-6 4-9 8-9" stroke="#f58a76" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M32 20c0-6 1-10 4-13" stroke="#6b3a1f" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M36 13c4-7 11-7 15-5-2 6-9 9-15 5z" fill="#3d8b37"/>'],
+uova:['Uova e formaggi','<path d="M4 44c-1-9 8-11 9-18S24 13 34 15s9 8 16 11 11 11 6 19-16 5-24 9S5 54 4 44z" fill="#fff" stroke="#c9d6ee"/><circle cx="30" cy="35" r="11" fill="#f2b705"/><path d="M23 33c1-4 4-6 7-6" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>']};
+const icoS=k=>`<svg viewBox="0 0 64 64" aria-hidden="true">${ICO[k][1]}</svg>`;
+const useI=r=>ICO[r.icon]&&(!r.photo||r.tile==='icon');
+const tile=r=>{const i=useI(r),e=esc(r.id),n=esc(r.name);return i||r.photo?`<div class="ph${i?' ic':''}"><button class="tl" data-open="${e}" aria-label="Apri ${n}">${i?icoS(r.icon):pic(r)}</button><button class="bd" data-img="${e}" aria-label="Cambia immagine di ${n}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z" fill="currentColor"/></svg></span></button></div>`:`<div class="ph"><button class="tl" data-img="${e}" aria-label="Aggiungi immagine a ${n}"><span>${esc((r.name||'?')[0].toUpperCase())}</span><small>+ immagine</small></button></div>`};
+const urls={};const photoUrl=id=>urls[id]||(urls[id]=parent.Ponte.blob(id).then(b=>URL.createObjectURL(b)).catch(e=>{delete urls[id];throw e}));
+const pic=r=>r.photo?`<img data-b="${esc(r.photo)}" alt="">`:'';
+new MutationObserver(()=>document.querySelectorAll('img[data-b]:not([src])').forEach(i=>{if(i.dataset.w)return;i.dataset.w=1;photoUrl(i.dataset.b).then(u=>i.src=u,()=>{i.alt='Foto non disponibile senza connessione'})})).observe(document.body,{childList:true,subtree:true});
+Object.assign(ICO,parent.ICOX);const DSP={ready:()=>true,items:()=>[],units:()=>['pezzi'],cats:()=>['Altro'],places:()=>['']};
+const tot=r=>(+r.prep||0)+(+r.cook||0);
+const card=r=>`<article class="rc">${tile(r)}<button class="open" data-open="${esc(r.id)}"><span class="tx"><h3>${esc(r.name)}</h3><p class="mut">${esc([r.cat,tot(r)?tm(tot(r)):''].filter(Boolean).join(' · '))}</p></span></button><button class="fav${r.fav?' on':''}" data-fav="${esc(r.id)}" aria-pressed="${!!r.fav}" aria-label="Preferita: ${esc(r.name)}">${heart}</button></article>`;
+const opts=(a,s)=>a.map(v=>`<option${v===s?' selected':''}>${esc(v)}</option>`).join('');
+
+function home(){
+  const R=recs();if(!R.length){V.innerHTML=mode==='wait'?'':`<div class="empty"><h2>Inserisci la tua prima ricetta</h2><p>Fotografala, prendila dalla galleria o da un file, oppure scrivila a mano.</p><button class="btn" id="first">Inserisci una ricetta</button></div>`;if($('first'))$('first').onclick=()=>go('form');return}
+  const used=[...new Set([...cats(),...R.map(r=>r.cat)])].filter(c=>c&&R.some(r=>r.cat===c));
+  if(hcat&&hcat!=='*'&&!used.includes(hcat))hcat='';
+  const L=R.filter(r=>!hcat||(hcat==='*'?r.fav:r.cat===hcat));
+  const W=R.flatMap(r=>(r.log||[]).filter(l=>l.pr&&gap(l.pr)>0).map(l=>({r,l}))).sort((a,b)=>a.l.pr.localeCompare(b.l.pr));
+  V.innerHTML=`<div class="stats"><div><b>${R.length}</b><span>ricette</span></div><div><b>${R.filter(r=>r.fav).length}</b><span>preferite</span></div><div><b>${R.reduce((a,r)=>a+(r.log||[]).length,0)}</b><span>preparazioni</span></div></div>${W.length?`<section class="lots"><h3>In riposo</h3>${W.map(({r,l})=>`<button data-open="${esc(r.id)}"><span>${esc(r.name)}</span><b>${gap(l.pr)===1?'pronto domani':'tra '+gg(gap(l.pr))}</b></button>`).join('')}</section>`:''}
+  <div class="scroll">${[['','Tutte'],['*','Preferite'],...used.map(c=>[c,c])].map(([v,t])=>`<button class="pick${v===hcat?' on':''}" data-hc="${esc(v)}">${esc(t)}</button>`).join('')}</div>
+  <div class="list">${L.map(card).join('')||'<p class="mut">Nessuna ricetta qui: tocca il cuore su una ricetta per metterla tra le preferite.</p>'}</div>`}
+
+function cerca(){
+  V.innerHTML=`<div class="frm" style="max-width:none;padding-bottom:12px"><label>Nome o ingredienti<input id="q" type="search" placeholder="Es. albicocche, limone" value="${esc(flt.q)}"></label>
+  <div class="r2"><label>Categoria<select id="fc"><option value="">Tutte</option>${opts(cats(),flt.cat)}</select></label>
+  <label>Lavorazione<select id="ft">${[['','Qualsiasi'],['30','Fino a 30 min'],['60','Fino a 1 ora'],['120','Fino a 2 ore']].map(([v,t])=>`<option value="${v}"${v===flt.t?' selected':''}>${t}</option>`).join('')}</select></label></div>
+  <label style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="ff"${flt.fav?' checked':''}>Solo preferite</label></div><div id="res"></div>`;
+  const run=()=>{flt={q:$('q').value,cat:$('fc').value,t:$('ft').value,fav:$('ff').checked};const w=nrm(flt.q).split(',').map(x=>x.trim()).filter(Boolean);
+    const L=recs().filter(r=>{const h=nrm([r.name,r.ing,r.note,r.src].join('\n'));return w.every(x=>h.includes(x))&&(!flt.cat||r.cat===flt.cat)&&(!flt.t||(tot(r)>0&&tot(r)<=+flt.t))&&(!flt.fav||r.fav)});
+    $('res').innerHTML=`<p class="mut" style="margin-bottom:10px">${L.length===1?'1 ricetta trovata':L.length+' ricette trovate'}. Con la virgola cerchi più ingredienti insieme.</p><div class="list">${L.map(card).join('')}</div>`};
+  $('q').oninput=run;['fc','ft','ff'].forEach(i=>$(i).onchange=run);run()}
+
+const FI=['name','cat','resa','um','prep','cook','rip','cons','diff','ing','steps','src','note'];
+function form(id){
+  const old=id?S['r_'+id]:null;if(id&&!old)return go('home');
+  const d0=draft&&draft.id===(id||null)?draft:ls.get(DK),d=d0&&d0.id===(id||null)?d0.f:null;
+  const r=d||old||{name:'',cat:hcat&&hcat!=='*'?hcat:cats()[0],um:'vasetti',diff:'Facile'};shot=null;reading?.abort();reading=null;pages=[];rawT='';readMsg='';
+  const cl=[...new Set([...cats(),r.cat].filter(Boolean))];
+  V.innerHTML=`<form class="frm" id="f"><h2>${old?'Modifica ricetta':'Nuova ricetta'}</h2>${d?'<div class="row"><p class="mut" style="flex:1">Ho ripreso quello che avevi già scritto.</p><button class="btn o" type="button" id="clr">Ricomincia</button></div>':''}
+  ${old?'':'<section class="shotb" id="scan" hidden></section>'}
+  <label>Nome della ricetta<input id="name" required value="${esc(r.name)}"></label>
+  <div class="r2"><label>Categoria<select id="cat">${opts(cl,r.cat)}<option value="__n">+ Nuova categoria…</option></select></label><label>Difficoltà<select id="diff">${opts(['Facile','Media','Difficile'],r.diff)}</select></label></div>
+  <div class="r2"><label>Quanto ne viene<input id="resa" type="number" inputmode="decimal" step="any" min="0" placeholder="Es. 6" value="${esc(r.resa??r.por)}"></label><label>Unità<select id="um">${opts([...new Set([...units(),ums(r)])],ums(r))}<option value="__n">+ Nuova unità…</option></select></label></div>
+  <div class="r2"><label>Preparazione (minuti)<input id="prep" type="number" inputmode="numeric" min="0" value="${esc(r.prep||'')}"></label><label>Cottura (minuti)<input id="cook" type="number" inputmode="numeric" min="0" value="${esc(r.cook||'')}"></label></div>
+  <div class="r2"><label>Riposo o macerazione (giorni)<input id="rip" type="number" inputmode="numeric" min="0" placeholder="Es. 40" value="${esc(r.rip||'')}"></label><label>Si conserva (mesi)<input id="cons" type="number" inputmode="numeric" min="0" placeholder="Es. 12" value="${esc(r.cons||'')}"></label></div>
+  <label>Ingredienti, uno per riga<textarea id="ing" placeholder="1 kg albicocche&#10;500 g zucchero&#10;1 limone">${esc(r.ing)}</textarea></label>
+  <p class="mut">Una riga che finisce con i due punti diventa un titolo, per esempio “Per lo sciroppo:”.</p>
+  <label>Preparazione, un passaggio per riga<textarea id="steps" style="min-height:200px">${esc(r.steps)}</textarea></label>
+  <label>Da chi o da dove viene<input id="src" value="${esc(r.src)}" placeholder="Es. la mamma, un libro, un link"></label>
+  <label>Note<textarea id="note" style="min-height:90px">${esc(r.note)}</textarea></label>
+  <label>Foto<input type="file" accept="image/*" id="foto"></label><div id="pv">${old?.photo?`<div class="big">${pic(old)}</div>`:''}</div>
+  <div class="btns"><button class="btn" id="sv">Salva ricetta</button><button class="btn o" type="button" id="no">Annulla</button></div></form>`;
+  const read=()=>Object.fromEntries(FI.map(k=>[k,$(k).value]));
+  for(const k of['cat','um']){const e=$(k);let prev=e.value;e.addEventListener('change',()=>{if(e.value!=='__n'){prev=e.value;return}e.value=prev;nuova(k,v=>{if(![...e.options].some(o=>o.value===v))e.add(new Option(v,v),e.options[e.options.length-1]);e.value=v;prev=v;$('f').dispatchEvent(new Event('input'))})})}
+  $('f').oninput=e=>{if(e.target.type==='file')return;draft={id:id||null,f:read()};ls.set(DK,draft)};
+  const drop=()=>{draft=null;ls.set(DK,null)};
+  if($('clr'))$('clr').onclick=()=>{drop();form(id)};
+  $('no').onclick=()=>{drop();old?go('det',id):go('home')};
+  $('foto').onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{setShot(await jpeg(fl,1400))}catch(x){shot=null;toast('Non riesco a leggere questa foto')}};drawScan();
+  $('f').onsubmit=async e=>{e.preventDefault();if(mode==='wait')return toast('Attendi: le ricette si stanno ancora caricando');
+    const o=read();if(!o.name.trim())return toast('Scrivi il nome della ricetta');o.name=o.name.trim();['resa','prep','cook','rip','cons'].forEach(k=>o[k]=Math.max(0,+o[k]||0));
+    $('sv').disabled=true;const now=id?S['r_'+id]||old:{};let photo=now.photo||'',gone='';
+    if(shot){if(!assets)toast('Foto non salvata: qui non è disponibile');else try{st('Carico la foto…');const a=await assets.upload(shot);gone=photo;photo=a.id}catch(x){toast('Foto non caricata, salvo il resto')}}
+    const nid=id||uid();if(!put('r_'+nid,{fav:false,log:[],made:today(),...now,...o,id:nid,photo})){$('sv').disabled=false;return}
+    if(gone)assets.delete(gone).catch(()=>{});drop();toast('Ricetta salvata');go('det',nid)}}
+const img=fl=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=URL.createObjectURL(fl)});
+
+const chip=(r,t,L)=>{if(!L.length)return '';const i=linked(r,t,L);return `<button class="ch${i?i.qty>0?' ok':' no':''}" data-lk="${esc(t)}" aria-label="${i?'Dispensa: '+esc(i.name):'Collega alla dispensa'}">${i?i.qty>0?'<small>in dispensa</small>'+esc(nq(i.qty)+' '+i.unit):'<small>in dispensa</small>finito':'collega'}</button>`};
+function det(id){
+  const r=S['r_'+id];if(!r)return go('home');
+  if(view.id!==id)view={id,p:base(r),i:{},s:{}};
+  const f=view.p/base(r),hasR=+r.resa||+r.por,I=lines(r.ing),mi=I.find(t=>!/:$/.test(t)&&qty(t)),mq=mi?qty(mi):0,P=lines(r.steps),L=(r.log||[]).map((l,i)=>({...l,i})).sort((a,b)=>String(b.d).localeCompare(a.d));
+  keep();const DL=DSP.items()||[],made=DL.filter(i=>i.ric===id);
+  V.innerHTML=`<div class="det"><div class="bar"><button class="wk" id="wk"></button><button class="btn o" id="cl">Chiudi ricetta</button></div>${r.photo?`<div class="big">${pic(r)}</div>`:''}<div class="row" style="align-items:start"><h2 style="flex:1">${esc(r.name)}</h2><button class="fav${r.fav?' on':''}" style="width:48px" data-fav="${esc(id)}" aria-pressed="${!!r.fav}" aria-label="Preferita">${heart}</button></div>
+  <div class="facts"><span>${esc(r.cat)}</span><span>${esc(r.diff)}</span>${+r.prep?`<span>Preparazione <b>${tm(r.prep)}</b></span>`:''}${+r.cook?`<span>Cottura <b>${tm(r.cook)}</b></span>`:''}${+r.rip?`<span>Riposo <b>${gg(+r.rip)}</b></span>`:''}${+r.cons?`<span>Si conserva <b>${mm(r.cons)}</b></span>`:''}</div>
+  ${mi||hasR?`<div class="por">${hasR?`<label for="pq" style="flex:1 1 80px;font-weight:600">Resa in ${esc(ums(r))}</label><button class="btn o sq" id="pm" aria-label="Diminuisci"${view.p<=1?' disabled':''}>−</button><input id="pq" type="number" inputmode="decimal" step="any" min="0" value="${Math.round(view.p*100)/100}"><button class="btn o sq" id="pp" aria-label="Aumenta">+</button>`:''}
+  ${mi?`<label for="mq" style="flex:1 1 calc(100% - 90px);font-weight:600">Quanto ne hai?<br><span class="mut" style="font-weight:400">Ricetta base: ${esc(mi)}</span></label><input id="mq" type="number" inputmode="decimal" step="any" min="0" value="${Math.round(mq*f*100)/100}">`:''}${f!==1?'<button class="btn o" id="p0">Torna alla ricetta base</button>':''}</div>`:''}
+  <div class="cols"><section><h3>Ingredienti</h3>${I.length?`<ul class="ing">${I.map((t,i)=>/:$/.test(t)?`<li class="hd">${esc(t.slice(0,-1))}</li>`:`<li class="il"><label><input type="checkbox" data-i="${i}"${view.i[i]?' checked':''}><span>${esc(scale(t,f))}</span></label>${chip(r,t,DL)}</li>`).join('')}</ul>
+  <p class="mut" style="margin:10px 0">Spunta quello che hai già: il resto va nella lista della spesa.</p><button class="btn" id="ts">Aggiungi alla spesa</button>`:'<p class="mut">Nessun ingrediente scritto.</p>'}</section>
+  <section><h3>Preparazione</h3>${P.length?`<ul class="ste">${P.map((t,i)=>`<li><label><input type="checkbox" data-s="${i}"${view.s[i]?' checked':''}><span>${esc(t)}</span></label></li>`).join('')}</ul>`:'<p class="mut">Nessun passaggio scritto.</p>'}</section></div>
+  ${r.note?`<h3>Note</h3><p class="pre">${esc(r.note)}</p>`:''}${r.src?`<h3>Provenienza</h3><p class="pre">${/^https:\/\/\S+$/.test(r.src.trim())?`<a href="${esc(r.src.trim())}" style="color:var(--blt)">${esc(r.src)}</a>`:esc(r.src)}</p>`:''}
+  ${made.length?`<h3>In dispensa</h3><div class="btns">${made.map(i=>`<button class="btn o" data-di="${esc(i.id)}">${esc(i.name)}: ${i.qty>0?esc(nq(i.qty)+' '+i.unit):'finito'}</button>`).join('')}</div>`:''}<h3>Preparazioni fatte</h3>${L.length?`<ul class="log">${L.map(l=>`<li><span><b>${esc(fmt(l.d))}</b>${l.q?' · '+esc(l.q):''}${l.n?' · '+esc(l.n):''}${l.pr?`<br><span class="mut">${gap(l.pr)>0?'Pronto il ':'Pronto dal '}${esc(fmt(l.pr))}</span>`:''}${l.ex?`<br><span class="mut">Da consumare entro il ${esc(fmt(l.ex))}</span>`:''}</span><button class="btn o sq" data-lx="${l.i}" aria-label="Togli questa data">×</button></li>`).join('')}</ul>`:'<p class="mut" style="margin-bottom:10px">Quando la prepari, segnala qui: verrà calcolato quando è pronta e fino a quando si conserva.</p>'}<button class="btn o" id="ck">Ho fatto questa ricetta</button>
+  <div class="btns" style="padding:28px 0 40px"><button class="btn o" id="ed">Modifica</button><button class="btn o" id="cp">Copia ricetta</button><button class="btn o" id="sf1">Salva come file</button><button class="btn r" id="rm">Elimina</button></div></div>`;
+  wkTxt();$('wk').onclick=()=>awake(true);$('cl').onclick=()=>go('home');
+  const setP=(n,k)=>{if(n>0&&isFinite(n))view.p=n;det(id);k&&$(k)?.focus()};
+  if($('pq')){$('pm').onclick=()=>setP(Math.max(1,view.p-1),'pm');$('pp').onclick=()=>setP(view.p+1,'pp');$('pq').onchange=e=>setP(+e.target.value)}
+  if($('mq'))$('mq').onchange=e=>setP(base(r)*e.target.value/mq);if($('p0'))$('p0').onclick=()=>setP(base(r));
+  V.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{view.i[c.dataset.i]=c.checked;keep()});V.querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{view.s[c.dataset.s]=c.checked;keep()});
+  if($('ts'))$('ts').onclick=()=>{const a=I.map((t,i)=>[t,i]).filter(([t,i])=>!/:$/.test(t)&&!view.i[i]).map(([t])=>({id:uid(),t:scale(t,f),r:r.name,d:false}));if(!a.length)return toast('Hai già spuntato tutto');if(put('spesa',{items:[...shop(),...a]}))toast(a.length===1?'1 ingrediente aggiunto alla spesa':a.length+' ingredienti aggiunti alla spesa')};
+  $('ed').onclick=()=>go('form',id);
+  $('cp').onclick=()=>navigator.clipboard.writeText(txt(r,f,view.p)).then(()=>toast('Ricetta copiata: incollala dove vuoi'),()=>toast('Copia non riuscita'));
+  $('sf1').onclick=async()=>{toast('Preparo il file…');dl('Ricetta '+(r.name.replace(/[^\p{L}\d ]+/gu,' ').replace(/ +/g,' ').trim()||'senza nome')+'.json',await copia([S['r_'+id]]))};
+  $('rm').onclick=()=>ask('Eliminare “'+r.name+'”? Non si può recuperare.','Elimina',()=>{if(!put('r_'+id,null))return;if(r.photo&&assets)assets.delete(r.photo).catch(()=>{});if(ls.get(DK)?.id===id)ls.set(DK,null);toast('Ricetta eliminata');go('home')});
+  $('ck').onclick=()=>fatta(id);V.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>linkDlg(id,b.dataset.lk));V.querySelectorAll('[data-di]').forEach(b=>b.onclick=()=>DSP.open(b.dataset.di));
+  V.querySelectorAll('[data-lx]').forEach(b=>b.onclick=()=>ask('Togliere questa data?','Togli',()=>{const x=S['r_'+id];put('r_'+id,{...x,log:x.log.filter((_,i)=>i!==+b.dataset.lx)});det(id)}))}
+const txt=(r,f=1,p=base(r))=>[r.name.toUpperCase(),[r.cat,+r.resa||+r.por?'per '+outN(p)+' '+ums(r):'',+r.prep?'preparazione '+tm(r.prep):'',+r.cook?'cottura '+tm(r.cook):'',+r.rip?'riposo '+gg(+r.rip):'',+r.cons?'si conserva '+mm(r.cons):''].filter(Boolean).join(', '),'','Ingredienti',...lines(r.ing).map(t=>/:$/.test(t)?t:'- '+scale(t,f)),'','Preparazione',...lines(r.steps).map((t,i)=>i+1+'. '+t),r.note?'\nNote: '+r.note:'',r.src?'\nProvenienza: '+r.src:''].join('\n').trim();
+
+function spesa(){
+  const L=shop();
+  V.innerHTML=`<div class="frm"><h2>Lista della spesa</h2><form id="sf" class="row"><input id="sn" aria-label="Cosa manca" placeholder="Aggiungi qualcosa" autocomplete="off"><button class="btn">Aggiungi</button></form>
+  ${L.length?`<ul class="ing">${[...L].sort((a,b)=>a.d-b.d).map(x=>`<li class="row"><label style="flex:1"><input type="checkbox" data-k="${esc(x.id)}"${x.d?' checked':''}><span>${esc(x.t)}${x.r?`<br><small class="mut">${esc(x.r)}</small>`:''}</span></label><button class="btn o sq" data-x="${esc(x.id)}" aria-label="Togli ${esc(x.t)}">×</button></li>`).join('')}</ul><div class="btns"><button class="btn o" id="s1">Togli i già presi</button><button class="btn o" id="s2">Copia lista</button><button class="btn r" id="s3">Svuota</button></div>`:'<div class="empty"><p>La lista è vuota. Apri una ricetta e tocca “Aggiungi alla spesa”, oppure scrivi qui sopra.</p></div>'}</div>`;
+  const set=a=>{if(put('spesa',{items:a}))spesa()};
+  $('sf').onsubmit=e=>{e.preventDefault();const t=$('sn').value.trim();if(t){set([...shop(),{id:uid(),t,r:'',d:false}]);$('sn').focus()}};
+  V.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>set(shop().map(x=>x.id===c.dataset.k?{...x,d:c.checked}:x)));
+  V.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>set(shop().filter(x=>x.id!==b.dataset.x)));
+  if(L.length){$('s1').onclick=()=>set(shop().filter(x=>!x.d));$('s3').onclick=()=>ask('Svuotare tutta la lista?','Svuota',()=>set([]));
+    $('s2').onclick=()=>navigator.clipboard.writeText(shop().filter(x=>!x.d).map(x=>'- '+x.t).join('\n')).then(()=>toast('Lista copiata'),()=>toast('Copia non riuscita'))}}
+
+const dl=async(name,data)=>{const d=await window.claude?.use?.('downloads').catch(()=>null);if(!d)return toast('Scaricamento non disponibile qui');try{await d.save({filename:name,data});toast('File pronto')}catch(e){toast('File non scaricato')}};
+async function dataPhoto(id){try{const u=await photoUrl(id),i=await new Promise((ok,ko)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=ko;x.src=u}),k=Math.min(1,1100/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}catch(e){return ''}}
+async function copia(L){const o=[];for(const r of L){const f=r.photo?await dataPhoto(r.photo):'';o.push(f?{...r,foto:f}:r)}return JSON.stringify({ricettario:1,cats:cats(),ricette:o})}
+async function importRic(fl){try{const o=JSON.parse(await fl.text());if(!o.ricettario||!Array.isArray(o.ricette))throw 0;const R=o.ricette.filter(r=>r&&r.name&&/^[a-z0-9]+$/i.test(r.id)),dup=R.filter(r=>S['r_'+r.id]).length;if(!R.length)throw 0;
+    ask((R.length===1?'Importare “'+R[0].name+'”?':`Importare ${R.length} ricette?`)+(dup?(R.length===1?' È già presente: viene sostituita.':` ${dup} sono già presenti e vengono sostituite.`):''),'Importa',async()=>{if(mode==='wait')return toast('Attendi il caricamento');toast('Importo…');
+      if(Array.isArray(o.cats)){const C=cats(),N=[...new Set([...C,...o.cats.map(String).filter(c=>R.length>1||R[0].cat===c)])];if(N.length>C.length)setG({cats:N})}
+      let no=0;for(const {foto,...r} of R){const old=S['r_'+r.id]?.photo||'';let ph=old;if(r.photo!==old&&typeof foto==='string'&&/^data:image\/jpeg;base64,/.test(foto)&&assets)try{const b=Uint8Array.from(atob(foto.split(',')[1]),c=>c.charCodeAt(0));ph=(await assets.upload(new Blob([b],{type:'image/jpeg'}))).id}catch(e){no++}put('r_'+r.id,{...r,photo:ph})}
+      toast(no?no+' foto non importate':R.length===1?'Ricetta importata':'Ricette importate');R.length===1?go('det',R[0].id):go('home')})}catch(x){toast('Questo file non contiene ricette del Ricettario')}}
+// Categorie e unità: stesso modo di aggiungere, rinominare, ordinare ed eliminare
+const EL={cat:{k:'cats',get:()=>cats(),t:'Categorie',una:'categoria',di:r=>r.cat,es:'Es. Biscotti'},um:{k:'um',get:()=>units(),t:'Unità',una:'unità',di:r=>ums(r),es:'Es. barattoli'}};
+const mette=(c,r,v)=>put('r_'+r.id,c==='um'?{...r,um:v,resa:r.resa||r.por||0}:{...r,cat:v});
+const gia=(L,n)=>L.find(x=>nrm(x)===nrm(n));
+function nuova(c,ok){const E=EL[c];dlg(`<form id="nf" style="display:grid;gap:14px"><h3>Nuova ${E.una}</h3><label class="lb">Nome<input id="nn" autocomplete="off" placeholder="${E.es}"></label><div class="btns"><button class="btn">Aggiungi</button><button type="button" class="btn o" id="nx">Annulla</button></div></form>`);$('nn').focus();$('nx').onclick=shut;
+  $('nf').onsubmit=e=>{e.preventDefault();const n=$('nn').value.trim();if(!n)return;const g=gia(E.get(),n);if(g||setG({[E.k]:[...E.get(),n]})){shut();ok(g||n)}}}
+function elimina(c,v){const E=EL[c],L=E.get(),u=recs().filter(r=>E.di(r)===v),o=L.filter(x=>x!==v);if(!o.length)return toast('Ne serve almeno una');
+  const via=d=>{if(!setG({[E.k]:o}))return;u.forEach(r=>mette(c,r,d));toast('Eliminata');gest()};
+  if(!u.length)return ask(`Eliminare “${v}”?`,'Elimina',()=>via(''));
+  dlg(`<h3>Eliminare “${esc(v)}”?</h3><p>${u.length===1?'La usa 1 ricetta':'La usano '+u.length+' ricette'}: ${esc(u.slice(0,3).map(r=>r.name).join(', '))}${u.length>3?'…':''}. ${u.length===1?'La ricetta non viene':'Le ricette non vengono'} eliminate: scegli dove spostarl${u.length===1?'a':'e'}.</p><label class="lb">Sposta in<select id="ev">${opts(o,o.includes('Altro')?'Altro':o[0])}</select></label><div class="btns"><button class="btn r" id="ey">Sposta ed elimina</button><button class="btn o" id="ex">Annulla</button></div>`.replace('La ricetta non viene eliminate','La ricetta non viene eliminata'));
+  $('ex').onclick=shut;$('ey').onclick=()=>{const d=$('ev').value;shut();via(d)}}
+function gest(){
+  const blocco=c=>{const E=EL[c],L=E.get(),N={};recs().forEach(r=>N[E.di(r)]=(N[E.di(r)]||0)+1);return `<section><h3>${E.t}</h3>${c==='um'?'<p class="mut">Sono le voci del menù “Unità” accanto a “Quanto ne viene”.</p>':''}${L.map((v,i)=>`<div class="row"><input data-n="${c}" data-j="${i}" aria-label="Nome ${E.una}" value="${esc(v)}"><span class="mut" style="flex:none;min-width:1.6em;text-align:right" title="Ricette">${N[v]||0}</span><button class="btn o sq" data-u2="${c}" data-j="${i}" aria-label="Sposta su ${esc(v)}"${i?'':' disabled'}>↑</button><button class="btn o sq" data-x2="${c}" data-j="${i}" aria-label="Elimina ${esc(v)}">×</button></div>`).join('')}
+  <form class="row" data-f="${c}"><input id="new_${c}" aria-label="Nuova ${E.una}" placeholder="Nuova ${E.una}, ${E.es.toLowerCase()}" autocomplete="off"><button class="btn">Aggiungi</button></form></section>`};
+  V.innerHTML=`<div class="frm gs"><h2>Gestione</h2><p class="mut">Tocca un nome per cambiarlo. Il numero accanto dice quante ricette lo usano.</p>${blocco('cat')}${blocco('um')}
+  <section><h3>Copia di sicurezza</h3><p class="mut">Il file di testo si legge ovunque. La copia di sicurezza contiene le ricette con le foto: serve per ripristinarle o passarle a un altro Ricettario.</p>
+  <div class="btns" style="margin:12px 0"><button class="btn" id="e1">Scarica ricette (testo)</button><button class="btn o" id="e2">Scarica copia di sicurezza</button></div><label class="lb">Ripristina da una copia<input type="file" id="imp" accept=".json,application/json"></label></section></div>`;
+  const rif=()=>{const y=scrollY;gest();scrollTo(0,y)};
+  V.querySelectorAll('[data-n]').forEach(e=>e.onchange=()=>{const c=e.dataset.n,E=EL[c],L=E.get(),i=+e.dataset.j,o=L[i],n=e.value.trim(),g=gia(L,n);if(!n||g&&g!==o){e.value=o;return n&&toast('C’è già')}if(n===o)return;const u=recs().filter(r=>E.di(r)===o);if(setG({[E.k]:L.map((x,j)=>j===i?n:x)})){u.forEach(r=>mette(c,r,n));toast('Rinominata')}setTimeout(rif,0)});
+  V.querySelectorAll('[data-u2]').forEach(b=>b.onclick=()=>{const E=EL[b.dataset.u2],a=[...E.get()],i=+b.dataset.j;[a[i-1],a[i]]=[a[i],a[i-1]];if(setG({[E.k]:a}))rif()});
+  V.querySelectorAll('[data-x2]').forEach(b=>b.onclick=()=>elimina(b.dataset.x2,EL[b.dataset.x2].get()[+b.dataset.j]));
+  V.querySelectorAll('[data-f]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const c=f.dataset.f,E=EL[c],n=$('new_'+c).value.trim();if(!n)return;if(gia(E.get(),n))return toast('C’è già');if(setG({[E.k]:[...E.get(),n]})){rif();$('new_'+c).focus()}});
+  $('e1').onclick=()=>recs().length?dl('Ricettario '+today()+'.txt',recs().map(r=>txt(r)).join('\n\n----------------------------\n\n')):toast('Non ci sono ancora ricette');
+  $('e2').onclick=async()=>{toast('Preparo la copia…');dl('Ricettario copia '+today()+'.json',await copia(recs()))};
+  $('imp').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(fl)importRic(fl)}}
+
+// Schermo acceso mentre una ricetta è aperta: Wake Lock, altrimenti un piccolo video muto di riserva
+const vid=$('vid');vid.dataset.s='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAsLbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAXcAAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAA9x0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAXcAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAACAAAAAgAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAF3AAAAAAAABAAAAAANUbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAGAABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAAC/21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAr9zdGJsAAAAt3N0c2QAAAAAAAAAAQAAAKdhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAACAAIABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALWF2Y0MBQsAK/+EAFmdCwAraJbARAAADAAEAAAMABA8SJqABAARozjyAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAAYcAAAGHAAAAGHN0dHMAAAAAAAAAAQAAADAAACAAAAAAKHN0c3MAAAAAAAAABgAAAAEAAAAJAAAAEQAAABkAAAAhAAAAKQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAQAAAAEAAADUc3RzegAAAAAAAAAAAAAAMAAAAo8AAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAAFAAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAUAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAABQAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAAFAAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAUAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAANBzdGNvAAAAAAAAADAAAAtQAAAN7wAADgkAAA4jAAAOPQAADlcAAA5xAAAOiwAADqUAAA7JAAAO4wAADvkAAA8TAAAPLQAAD0cAAA9hAAAPewAAD58AAA+5AAAP0wAAD+0AABAHAAAQHQAAEDcAABBRAAAQdQAAEI8AABCpAAAQwwAAEN0AABD3AAAREQAAEScAABFLAAARZQAAEX8AABGZAAARswAAEc0AABHnAAASAQAAEiUAABI/AAASVQAAEm8AABKJAAASowAAEr0AAAZZdHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAgAAAAAAAF3AAAAAAAAAAAAAAAABAQAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAABdwAAABAAAAQAAAAAF0W1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAH0AAAvIAVcQAAAAAAC1oZGxyAAAAAAAAAABzb3VuAAAAAAAAAAAAAAAAU291bmRIYW5kbGVyAAAABXxtaW5mAAAAEHNtaGQAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAABUBzdGJsAAAAfnN0c2QAAAAAAAAAAQAAAG5tcDRhAAAAAAAAAAEAAAAAAAAAAAABABAAAAAAH0AAAAAAADZlc2RzAAAAAAOAgIAlAAIABICAgBdAFQAAAAAAH0AAAAEABYCAgAUViFblAAaAgIABAgAAABRidHJ0AAAAAAAAH0AAAAEAAAAAIHN0dHMAAAAAAAAAAgAAALwAAAQAAAAAAQAAAgAAAACIc3RzYwAAAAAAAAAKAAAAAQAAAAEAAAABAAAAAgAAAAQAAAABAAAADAAAAAMAAAABAAAADQAAAAQAAAABAAAAFwAAAAMAAAABAAAAGAAAAAQAAAABAAAAIQAAAAMAAAABAAAAIgAAAAQAAAABAAAALAAAAAMAAAABAAAALQAAAAQAAAABAAADCHN0c3oAAAAAAAAAAAAAAL0AAAAVAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAADUc3RjbwAAAAAAAAAxAAALOwAADd8AAA35AAAOEwAADi0AAA5HAAAOYQAADnsAAA6VAAAOuQAADtMAAA7tAAAPAwAADx0AAA83AAAPUQAAD2sAAA+PAAAPqQAAD8MAAA/dAAAP9wAAEBEAABAnAAAQQQAAEGUAABB/AAAQmQAAELMAABDNAAAQ5wAAEQEAABEbAAAROwAAEVUAABFvAAARiQAAEaMAABG9AAAR1wAAEfEAABIVAAASLwAAEkkAABJfAAASeQAAEpMAABKtAAASxwAAABpzZ3BkAQAAAHJvbGwAAAACAAAAAf//AAAAHHNiZ3AAAAAAcm9sbAAAAAEAAAC9AAAAAQAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAAekbWRhdN4CAExhdmM2MC4zMS4xMDIAAjBADgAAAncGBf//c9xF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjQgcjMxMDggMzFlMTlmOSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjMgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0xIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDE6MHgxIG1lPWhleCBzdWJtZT0yIHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTAgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0wIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PTAgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBzdGl0Y2hhYmxlPTEgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD04IGtleWludF9taW49MSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTggcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAEGWIhAY///8PRQABQt8nXXgBGCAHARggBwEYIAcBGCAHAAAABkGaIBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZpAGPLAARggBwEYIAcBGCAHARggBwAAAAZBmmAY8sABGCAHARggBwEYIAcBGCAHAAAABkGagBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZqgGPLAARggBwEYIAcBGCAHARggBwAAAAZBmsAY8sABGCAHARggBwEYIAcBGCAHAAAABkGa4BjywAEYIAcBGCAHARggBwEYIAcAAAAQZYiCAa///8PRQABV58nXXgEYIAcBGCAHARggBwEYIAcAAAAGQZogGPLAARggBwEYIAcBGCAHARggBwAAAAZBmkAY8sABGCAHARggBwEYIAcAAAAGQZpgGPLAARggBwEYIAcBGCAHARggBwAAAAZBmoAY8sABGCAHARggBwEYIAcBGCAHAAAABkGaoBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZrAGPLAARggBwEYIAcBGCAHARggBwAAAAZBmuAY8sABGCAHARggBwEYIAcBGCAHAAAAEGWIhAa///8PRQABV58nXXgBGCAHARggBwEYIAcBGCAHAAAABkGaIBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZpAGPLAARggBwEYIAcBGCAHARggBwAAAAZBmmAY8sABGCAHARggBwEYIAcBGCAHAAAABkGagBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZqgGPLAARggBwEYIAcBGCAHAAAABkGawBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZrgGPLAARggBwEYIAcBGCAHARggBwAAABBliIIBr///w9FAAFXnyddeARggBwEYIAcBGCAHARggBwAAAAZBmiAY8sABGCAHARggBwEYIAcBGCAHAAAABkGaQBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZpgGPLAARggBwEYIAcBGCAHARggBwAAAAZBmoAY8sABGCAHARggBwEYIAcBGCAHAAAABkGaoBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZrAGPLAARggBwEYIAcBGCAHARggBwAAAAZBmuAY8sABGCAHARggBwEYIAcAAAAQZYiEBr///w9FAAFXnyddeAEYIAcBGCAHARggBwEYIAcAAAAGQZogGPLAARggBwEYIAcBGCAHARggBwAAAAZBmkAY8sABGCAHARggBwEYIAcBGCAHAAAABkGaYBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZqAGPLAARggBwEYIAcBGCAHARggBwAAAAZBmqAY8sABGCAHARggBwEYIAcBGCAHAAAABkGawBjywAEYIAcBGCAHARggBwEYIAcAAAAGQZrgGPLAARggBwEYIAcBGCAHARggBwAAABBliIIBr///w9FAAFXnyddeARggBwEYIAcBGCAHARggBwAAAAZBmiAY8sABGCAHARggBwEYIAcBGCAHAAAABkGaQBjywAEYIAcBGCAHARggBwAAAAZBmmAY8sABGCAHARggBwEYIAcBGCAHAAAABkGagBfywAEYIAcBGCAHARggBwEYIAcAAAAGQZqgF/LAARggBwEYIAcBGCAHARggBwAAAAZBmsAX8sABGCAHARggBwEYIAcBGCAHAAAABkGa4BXywAEYIAcBGCAHARggBwEYIAc=';
+let wl=null,wlBad=!navigator.wakeLock,want=false,busy=false;
+// Sulle app aggiunte alla schermata Home prima di iOS 18.4 il blocco dello standby non funziona: si usa anche il video
+const oldIos=(m=>!!m&&navigator.standalone===true&&(+m[1]<18||+m[1]===18&&+m[2]<4))(navigator.userAgent.match(/OS (\d+)_(\d+)/));
+setInterval(()=>{if(want&&document.visibilityState==='visible'&&(!lit()||oldIos&&vid.paused))awake(true)},15000);
+const lit=()=>oldIos&&vid.paused?'':wl?'on':!vid.paused?'alt':'';
+function wkTxt(){const e=$('wk');if(!e)return;const l=lit();e.classList.toggle('on',!!l);e.textContent=l==='on'?'Schermo sempre acceso':l==='alt'?'Schermo acceso (modo alternativo)':'Tocca per tenere acceso lo schermo'}
+async function awake(on){want=on;
+  if(!want){try{wl?.release()}catch(e){}wl=null;vid.pause();return wkTxt()}
+  if(lit()||busy)return wkTxt();busy=true;
+  if(!wlBad&&!wl)try{const x=await navigator.wakeLock.request('screen');if(want){wl=x;x.addEventListener('release',()=>{if(wl===x)wl=null;wkTxt();if(want&&document.visibilityState==='visible')setTimeout(()=>awake(true),300)})}else x.release()}catch(e){if(document.visibilityState==='visible')wlBad=true}
+  if(want&&(!wl||oldIos)){if(!vid.src)vid.src=vid.dataset.s;try{await vid.play()}catch(e){}if(!want)vid.pause()}
+  busy=false;wkTxt()}
+vid.ontimeupdate=()=>{if(vid.currentTime>16)vid.currentTime=Math.random()};vid.onended=()=>{if(want)vid.play().catch(()=>{})};vid.onpause=wkTxt;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&want)awake(true)});
+document.addEventListener('click',e=>{if(want&&!lit()&&!e.target.closest('#wk'))awake(true)});
+if(!wlBad)navigator.wakeLock.request('screen').then(x=>{if(wl!==x)x.release()},()=>{if(document.visibilityState==='visible')wlBad=true});
+
+let pages=[],reading=null,readMsg='';const ai={};
+async function jpeg(fl,max){const b=await createImageBitmap(fl).catch(()=>img(fl)),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise((ok,ko)=>c.toBlob(x=>x?ok(x):ko(),'image/jpeg',.88))}
+function setShot(b){shot=b;$('pv').innerHTML='<div class="big"><img alt="Anteprima"></div>';$('pv').querySelector('img').src=URL.createObjectURL(b)}
+const MAXP=20,room=()=>Math.max(0,MAXP-pages.filter(p=>p.b).length);
+let prog='';
+const lib={};const load=u=>lib[u]||(lib[u]=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/'+u;s.onload=ok;s.onerror=()=>{delete lib[u];s.remove();ko({m:'Non riesco ad aprire questo tipo di file: controlla la connessione e riprova.'})};document.head.append(s)}));
+const pagesOf=(n,max)=>new Promise(ok=>{dlg(`<h3>Il file ha ${n} pagine</h3><p>Da quale pagina comincia la ricetta? Posso leggerne al massimo ${max} per volta.</p><div class="r2"><label class="lb">Dalla pagina<input type="number" id="pa" inputmode="numeric" min="1" max="${n}" value="1"></label><label class="lb">Alla pagina<input type="number" id="pz" inputmode="numeric" min="1" max="${n}" value="${Math.min(n,max)}"></label></div><div class="btns"><button class="btn" id="py">Prendi queste pagine</button><button class="btn o" id="pn">Annulla</button></div>`);
+  let done=false;const end=v=>{if(!done){done=true;$('dlg').removeEventListener('click',bg);shut();ok(v)}},bg=e=>{if(e.target===$('dlg'))end(null)};$('dlg').addEventListener('click',bg);$('pn').onclick=()=>end(null);
+  $('py').onclick=()=>{const a=Math.min(n,Math.max(1,Math.round(+$('pa').value)||1)),z=Math.min(n,Math.max(a,Math.round(+$('pz').value)||a));end([a,Math.min(z,a+max-1)])}});
+async function readPdf(fl){
+  await load('pdfjs-dist@3.11.174/build/pdf.min.js');await load('pdfjs-dist@3.11.174/build/pdf.worker.min.js');
+  const L=window.pdfjsLib,task=L.getDocument({data:new Uint8Array(await fl.arrayBuffer()),isEvalSupported:false});let d;
+  try{d=await task.promise}catch(e){throw {m:e?.name==='PasswordException'?'Questo PDF è protetto da password.':'Questo PDF non si apre: forse è danneggiato.'}}
+  try{const m=room();if(!m)throw {m:'Hai già il massimo di pagine: togline una.'};let a=1,z=d.numPages;if(z>m){const r=await pagesOf(z,m);if(!r)return;[a,z]=r}
+    toast('Apro il file…');
+    for(let i=a;i<=z;i++){const g=await d.getPage(i),v=g.getViewport({scale:1}),V=g.getViewport({scale:Math.min(4,2000/Math.max(v.width,v.height))}),c=document.createElement('canvas');c.width=Math.round(V.width);c.height=Math.round(V.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await g.render({canvasContext:x,viewport:V}).promise;
+      const t=(await g.getTextContent()).items.map(k=>(k.str||'')+(k.hasEOL?'\n':'')).join(''),b=await new Promise(o=>c.toBlob(o,'image/jpeg',.88));pages.push({b,url:URL.createObjectURL(b),text:t.trim(),name:fl.name});c.width=c.height=0}
+  }finally{task.destroy()}}
+async function readDocx(fl){
+  await load('mammoth@1.6.0/mammoth.browser.min.js');const im=[];let o;
+  try{o=await window.mammoth.convertToHtml({arrayBuffer:await fl.arrayBuffer()},{convertImage:window.mammoth.images.imgElement(async i=>{im.push(new Blob([await i.read().then(b=>Uint8Array.from(atob(typeof b==='string'?b:btoa(Array.from(new Uint8Array(b),c=>String.fromCharCode(c)).join(''))),c=>c.charCodeAt(0)))],{type:i.contentType}));return {src:''}})})}catch(e){throw {m:'Questo file Word non si apre: forse è danneggiato.'}}
+  const t=htmlTxt(o.value);if(t)pages.push({text:t,name:fl.name});
+  for(const b of im.slice(0,room()))try{const j=await jpeg(b,2000);pages.push({b:j,url:URL.createObjectURL(j),name:fl.name})}catch(e){}
+  if(!t&&!im.length)throw {m:'Questo file è vuoto.'}}
+const htmlTxt=s=>{const d=new DOMParser().parseFromString(s,'text/html');d.querySelectorAll('script,style,nav,noscript').forEach(e=>e.remove());d.querySelectorAll('p,li,tr,br,div,h1,h2,h3,h4,h5,h6').forEach(e=>e.after('\n'));d.querySelectorAll('td,th').forEach(e=>e.after(' '));return d.body.textContent.replace(/[ \t\u00a0]+/g,' ').replace(/ ?\n[\s]*/g,'\n').trim()};
+const rtfTxt=s=>s.replace(/\{\\\*?\\?(fonttbl|colortbl|stylesheet|info|pict|expandedcolortbl)[^{}]*(\{[^{}]*\}[^{}]*)*\}/g,'').replace(/\\'([0-9a-f]{2})/gi,(_,x)=>new TextDecoder('windows-1252').decode(Uint8Array.of(parseInt(x,16)))).replace(/\\u(-?\d+) ?\??/g,(_,n)=>String.fromCharCode((+n+65536)%65536)).replace(/\\(par|line)\b ?/g,'\n').replace(/\\\r?\n/g,'\n').replace(/\\[a-z]+-?\d* ?/gi,'').replace(/[{}]|\\\*/g,'').trim();
+let opening=false;
+async function addFiles(F){
+  const J=F.find(f=>/\.json$/i.test(f.name)||f.type==='application/json');if(J)return importRic(J);if(opening||!F.length)return;opening=true;readMsg='';const bad=[];toast('Apro il file…');
+  for(const f of F){const x=(f.name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||'';
+    try{if(f.size>30e6)throw {m:'Il file è troppo grande (massimo 30 MB).'};
+      if(x==='pdf'||f.type==='application/pdf')await readPdf(f);else if(x==='docx')await readDocx(f);
+      else if(f.type.startsWith('image/')||/^(jpe?g|png|heic|heif|webp|gif)$/.test(x)){if(!room())throw {m:'Hai già il massimo di pagine: togline una.'};const b=await jpeg(f,2200).catch(()=>{throw {m:'Non riesco ad aprire questa immagine.'}});pages.push({b,url:URL.createObjectURL(b),name:f.name})}
+      else if(/^(txt|md|html?|rtf)$/.test(x)||f.type.startsWith('text/')){const B=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(B)}catch(e){t=new TextDecoder('windows-1252').decode(B)}t=/^html?$/.test(x)||f.type==='text/html'?htmlTxt(t):x==='rtf'?rtfTxt(t):t.trim();if(!t)throw {m:'Questo file è vuoto.'};pages.push({text:t,name:f.name})}
+      else throw {m:x==='doc'||x==='pages'||x==='odt'?'Questo formato non si legge: apri il file ed esportalo in PDF.':'Questo tipo di file non si legge: usa PDF, Word (.docx) o testo.'}
+    }catch(e){bad.push(f.name+': '+(e?.m||'non riesco ad aprirlo.'))}}
+  opening=false;readMsg=bad.join('\n');drawScan()}
+function drawScan(){const e=$('scan');if(!e)return;e.hidden=false;
+  e.innerHTML=`<h3>Acquisisci da foto o file</h3>${pages.length?`<div class="pgs">${pages.map((p,i)=>`<div>${p.b?`<img src="${p.url}" alt="Pagina ${i+1}">`:`<span class="dc">${esc(p.name)}</span>`}${reading?'':`<button type="button" data-pg="${i}" aria-label="Togli pagina ${i+1}">×</button>`}</div>`).join('')}</div>`:'<p class="mut">Fotografa la ricetta, prendila dalla galleria oppure scegli un file: PDF, Word, testo o una ricetta esportata da un altro Ricettario. Va bene il testo stampato; quello scritto a mano si legge male.</p>'}
+  ${reading?'<div class="row"><b style="flex:1" role="status" id="rprog"></b><button type="button" class="btn o" id="stop">Ferma</button></div>':`<div class="btns"><label class="btn${pages.length?' o':''}">${pages.length?'Altra pagina':'Scatta foto'}<input type="file" id="cam" accept="image/*" capture="environment" aria-label="Scatta foto della ricetta"></label><label class="btn o">Dalla galleria<input type="file" id="lib" accept="image/*" multiple aria-label="Scegli foto dalla libreria"></label><label class="btn o">Da file<input type="file" id="fil" accept=".json,application/json,.pdf,.docx,.txt,.md,.html,.htm,.rtf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/*,image/*" multiple aria-label="Scegli un file con la ricetta"></label></div>${pages.length?`<div class="btns"><button type="button" class="btn" id="read">Leggi il testo</button>${pages.some(p=>p.b)?'<button type="button" class="btn o" id="cut">Ritaglia la foto del piatto</button>':''}</div>`:''}`}
+  <div class="pre" id="rmsg" role="status"></div>${!reading&&rawT?`<details><summary style="font-weight:700;cursor:pointer;min-height:44px;padding:10px 0">Mostra il testo letto</summary><textarea id="rawt" readonly aria-label="Testo letto" style="min-height:220px"></textarea></details>`:''}`;
+  if($('rprog'))$('rprog').textContent=prog;$('rmsg').textContent=readMsg;$('rmsg').hidden=!readMsg;if($('rawt'))$('rawt').value=rawT;
+  if(reading){$('stop').onclick=()=>reading?.abort();return}
+  const add=async ev=>{const F=[...ev.target.files].slice(0,room());if(!F.length)return toast('Al massimo '+MAXP+' pagine');readMsg='';for(const f of F)try{const b=await jpeg(f,2200);pages.push({b,url:URL.createObjectURL(b)})}catch(x){toast('Non riesco ad aprire questa foto')}drawScan()};
+  $('cam').onchange=add;$('lib').onchange=add;$('fil').onchange=ev=>addFiles([...ev.target.files]);e.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{pages.splice(+b.dataset.pg,1);drawScan()});
+  if(pages.length){$('read').onclick=()=>['name','ing','steps'].some(k=>$(k).value.trim())?ask('Nel modulo c\'è già del testo. Vuoi sostituirlo con quello nuovo?','Sostituisci',()=>readPages()):readPages();if($('cut'))$('cut').onclick=()=>pages.filter(p=>p.b).length===1?crop(pages.findIndex(p=>p.b)):(dlg(`<h3>Da quale pagina?</h3><div class="btns">${pages.map((p,i)=>p.b?`<button class="btn o" data-cp="${i}">Pagina ${i+1}</button>`:'').join('')}</div>`),$('dlgIn').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>crop(+b.dataset.cp)))}}
+
+function crop(i,b,auto){
+  const p=pages[i];if(!p)return;const cl=(v,a,z)=>Math.min(z,Math.max(a,v));let [x0,y0,x1,y1]=(b||[.1,.1,.9,.6]).map(v=>cl(v,0,1));if(x1-x0<.08||y1-y0<.08)[x0,y0,x1,y1]=[.1,.1,.9,.6];
+  dlg(`<h3>${auto?'Ho trovato questa foto':'Ritaglia la foto'}</h3><p class="mut">Sposta il riquadro col dito e tira i due pallini per adattarlo.</p><div class="cw"><img alt="Pagina" draggable="false"><div class="cb"><i class="nw"></i><i class="se"></i></div></div><div class="btns"><button class="btn" id="cs">Usa questa foto</button><button class="btn o" id="cz">Non usarla</button></div>`);
+  const w=$('dlgIn').querySelector('.cw'),im=w.querySelector('img'),c=w.querySelector('.cb');im.src=p.url;
+  const dr=()=>Object.assign(c.style,{left:x0*100+'%',top:y0*100+'%',width:(x1-x0)*100+'%',height:(y1-y0)*100+'%'});dr();
+  let g=null;c.onpointerdown=e=>{e.preventDefault();g={x:e.clientX,y:e.clientY,b:[x0,y0,x1,y1],k:e.target.className};c.setPointerCapture(e.pointerId)};
+  c.onpointermove=e=>{if(!g)return;const r=im.getBoundingClientRect(),dx=(e.clientX-g.x)/r.width,dy=(e.clientY-g.y)/r.height,B=g.b;
+    if(g.k==='nw'){x0=cl(B[0]+dx,0,x1-.08);y0=cl(B[1]+dy,0,y1-.08)}else if(g.k==='se'){x1=cl(B[2]+dx,x0+.08,1);y1=cl(B[3]+dy,y0+.08,1)}
+    else{const X=cl(dx,-B[0],1-B[2]),Y=cl(dy,-B[1],1-B[3]);x0=B[0]+X;x1=B[2]+X;y0=B[1]+Y;y1=B[3]+Y}dr()};
+  c.onpointerup=c.onpointercancel=()=>{g=null};$('cz').onclick=shut;
+  $('cs').onclick=async()=>{try{const s=await img(p.b),W=s.naturalWidth,H=s.naturalHeight,cv=document.createElement('canvas');cv.width=Math.round((x1-x0)*W);cv.height=Math.round((y1-y0)*H);cv.getContext('2d').drawImage(s,x0*W,y0*H,cv.width,cv.height,0,0,cv.width,cv.height);
+    const o=await new Promise(k=>cv.toBlob(k,'image/jpeg',.88));shut();if($('pv')){setShot(o);toast('Foto aggiunta alla ricetta')}}catch(e){toast('Ritaglio non riuscito')}}}
+
+// ---- lettura del testo sul dispositivo, senza Claude ----
+let rawT='',ocrW=null;
+async function pulisci(b){ // grigio e fondo uniforme, per togliere ombre e carta ingiallita
+  const i=await img(b),k=Math.min(2.5,2400/Math.max(i.naturalWidth,i.naturalHeight)),w=Math.round(i.naturalWidth*k),h=Math.round(i.naturalHeight*k),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0,w,h);
+  const sw=Math.max(8,Math.round(w/40)),sh=Math.max(8,Math.round(h/40)),D=x.getImageData(0,0,w,h),d=D.data,S=new Float32Array(sw*sh);
+  // luminosità della carta: valore alto di ogni zona, poi sfumato
+  const H=Array.from({length:sw*sh},()=>new Uint16Array(32));for(let y=0;y<h;y+=2)for(let X=0;X<w;X+=2){const p=(y*w+X)*4,g=(d[p]*3+d[p+1]*6+d[p+2])/10;H[Math.min(sh-1,y*sh/h|0)*sw+Math.min(sw-1,X*sw/w|0)][g>>3]++}
+  H.forEach((a,j)=>{const t=a.reduce((m,n)=>m+n,0)*.15;let s=0,q=31;for(;q>0;q--){s+=a[q];if(s>=t)break}S[j]=q*8+6});
+  const B=new Float32Array(sw*sh);for(let y=0;y<sh;y++)for(let X=0;X<sw;X++){let s=0,n=0;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const Y=y+v,Z=X+u;if(Y>=0&&Y<sh&&Z>=0&&Z<sw){s+=S[Y*sw+Z];n++}}B[y*sw+X]=Math.max(40,s/n)}
+  for(let y=0;y<h;y++){const fy=Math.max(0,Math.min(sh-1.001,y*sh/h-.5)),y0=fy|0,ty=fy-y0;for(let X=0;X<w;X++){const fx=Math.max(0,Math.min(sw-1.001,X*sw/w-.5)),x0=fx|0,tx=fx-x0,a=B[y0*sw+x0],e=B[y0*sw+x0+1],f=B[(y0+1)*sw+x0],g=B[(y0+1)*sw+x0+1],bg=(a*(1-tx)+e*tx)*(1-ty)+(f*(1-tx)+g*tx)*ty,p=(y*w+X)*4,v=Math.min(255,(d[p]*3+d[p+1]*6+d[p+2])/10/bg*255);d[p]=d[p+1]=d[p+2]=v}}
+  x.putImageData(D,0,0);return c}
+async function lettore(){if(ocrW)return ocrW;await load('tesseract.js@5.1.1/dist/tesseract.min.js');const N='https://cdn.jsdelivr.net/npm/';
+  const w=await window.Tesseract.createWorker('ita',1,{workerPath:N+'tesseract.js@5.1.1/dist/worker.min.js',corePath:N+'tesseract.js-core@5.1.0',langPath:N+'@tesseract.js-data/ita@1.0.0/4.0.0_best_int',logger:m=>{if(m.status==='recognizing text')avanza(m.progress)}});return ocrW=w}
+let avanza=()=>{};
+const dice=t=>{prog=t;const e=$('rprog');if(e)e.textContent=t};
+// righe: {t testo, h altezza, p numero di paragrafo}
+async function leggiFoto(p,n,tot,ctl){const di=tot>1?` ${n} di ${tot}`:'';dice(ocrW?`Leggo la pagina${di}…`:'Preparo il lettore: la prima volta scarica circa 6 MB…');
+  const w=await lettore();if(ctl.signal.aborted)throw {code:'cancelled'};avanza=q=>{if(reading===ctl)dice(`Leggo la pagina${di}: ${Math.round(q*100)}%`)};avanza(0);
+  const c=await pulisci(p.b),leggi=async v=>(await w.recognize(v)).data;let R=[await leggi(c)];
+  // due colonne: si cerca lo spazio verticale comune a più righe e si rilegge ogni colonna da sola
+  const g=colonne(R[0],c.width);
+  if(g){const taglio=(y0,y1,lato)=>{const v=document.createElement('canvas');v.width=c.width;v.height=Math.max(1,Math.round(y1-y0));const x=v.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,v.width,v.height);x.save();if(lato){const a=g.m*y0+g.q,b=g.m*y1+g.q;x.beginPath();const e=lato>0?v.width:0;x.moveTo(a,0);x.lineTo(b,v.height);x.lineTo(e,v.height);x.lineTo(e,0);x.clip()}x.drawImage(c,0,-y0);x.restore();return v};
+    const Z=[];if(g.y0>40)Z.push([0,g.y0,0]);Z.push([g.y0,g.y1,-1],[g.y0,g.y1,1]);if(c.height-g.y1>40)Z.push([g.y1,c.height,0]);R=[];for(const z of Z){if(ctl.signal.aborted)throw {code:'cancelled'};const v=taglio(...z);R.push(await leggi(v));v.width=v.height=0}}
+  c.width=c.height=0;const L=[];let k=0,s=0,m=0;
+  for(const r of R)for(const a of r.paragraphs||[]){k++;for(const l of a.lines){const h=l.bbox.y1-l.bbox.y0;let W=l.words.filter(v=>v.confidence>25||/^\d+$/.test(v.text)||/\p{L}{3}/u.test(v.text)&&v.confidence>5).map(v=>v.confidence>25||/^\d+$/.test(v.text)?v:{...v,text:v.text+' [?]'});
+      const segno=(v,n)=>v&&n&&/^\D{1,2}$/.test(v.text)&&(/^[^\p{L}•·●▪■*\-–]+$/u.test(v.text)||Math.max(n.bbox.x0-v.bbox.x1,v.bbox.x0-n.bbox.x1)>h*.9&&!/^[•·●▪■*\-–]$/.test(v.text));
+      while(W.length>1&&segno(W[0],W[1]))W.shift();while(W.length>1&&!/^[).!?]$/.test(W[W.length-1].text)&&segno(W[W.length-1],W[W.length-2]))W.pop();
+      const t=W.map(v=>v.text).join(' ').trim();if(!/[a-zà-ù0-9]{2}/i.test(t))continue;W.forEach(v=>{s+=v.confidence*v.text.length;m+=v.text.length});L.push({t,h,p:k,d:W.some(v=>/\d/.test(v.text)&&v.confidence<80)||W.some(v=>/\[\?\]/.test(v.text)),r:R.indexOf(r),y:l.bbox.y0})}}
+  if(g)L.sort((a,b)=>a.r-b.r||a.y-b.y);
+  return {L,c:m?s/m:0}}
+function colonne(r,w){const Q=[],T=[];for(const a of r.paragraphs||[])for(const l of a.lines){const h=l.bbox.y1-l.bbox.y0,y=(l.bbox.y0+l.bbox.y1)/2,W=l.words.filter(v=>v.confidence>25&&/[\p{L}\d]/u.test(v.text));if(!W.length)continue;T.push({y,h,x0:W[0].bbox.x0,x1:W[W.length-1].bbox.x1,y0:l.bbox.y0,y1:l.bbox.y1,W});for(let i=1;i<W.length;i++){const a0=W[i-1].bbox.x1,b0=W[i].bbox.x0;if(b0-a0>h*.9)Q.push({a:a0,b:b0,y,h})}}
+  // righe già separate in blocchi affiancati contano anch'esse
+  for(const a of T)for(const b of T)if(a!==b&&a.x1<b.x0&&Math.abs(a.y-b.y)<(a.h+b.h)/2&&b.x0-a.x1>a.h*.6)Q.push({a:a.x1,b:b.x0,y:(a.y+b.y)/2,h:a.h});
+  const hm=T.map(t=>t.h).sort((a,b)=>a-b)[T.length>>1];for(let i=Q.length;i--;)if(Q[i].h>hm*1.7)Q.splice(i,1);
+  let best=null;for(let f=.2;f<=.8;f+=.01)for(let m=-.06;m<=.061;m+=.01){const H=r.paragraphs?.length?Math.max(...T.map(t=>t.y1)):1,q0=f*w-m*H/2,K=Q.filter(q=>{const x=m*q.y+q0;return x>q.a&&x<q.b});const ys=new Set(K.map(k=>Math.round(k.y/(k.h||20))));if(!best||ys.size>best.n)best={n:ys.size,m,q:q0,K,c:1,sm:m,sq:q0};else if(ys.size===best.n&&best.n){best.c++;best.sm+=m;best.sq+=q0}}
+  if(!best||best.n<4)return null;const m=best.sm/best.c,q=best.sq/best.c,ys=best.K.map(k=>k.y).sort((a,b)=>a-b),h=best.K.map(k=>k.h).sort((a,b)=>a-b)[best.K.length>>1];let y0=ys[0]-h,y1=ys[ys.length-1]+h;
+  const te=T.filter(t=>t.y>y0&&t.y<y1&&(T_ING.test(t.W.map(v=>v.text).join(' '))||T_PRE.test(t.W.map(v=>v.text).join(' '))&&!/\d/.test(t.W.map(v=>v.text).join(' ')))).sort((a,b)=>a.y-b.y)[0];if(te)y0=te.y0-te.h*.4;
+  const cr=T.filter(t=>t.y>y0&&t.y<y1&&t.W.some(v=>v.bbox.x0<m*t.y+q-h*.3&&v.bbox.x1>m*t.y+q+h*.3)).length;if(cr>best.n*.35)return null;
+  // la colonna più lunga continua sotto: si estende finché nessuna riga attraversa lo spazio
+  for(const t of T.filter(t=>t.y>=y1).sort((a,b)=>a.y-b.y)){const x=m*t.y+q;if(t.x0<x&&t.x1>x)break;y1=t.y1+h*.3}
+  return {m,q,y0:Math.max(0,y0),y1}}
+const righe=t=>{let p=0;return t.split('\n').flatMap(x=>{x=x.trim();if(!x){p++;return []}return [{t:x,h:0,p}]})};
+
+// ---- dal testo alla ricetta ----
+const T_ING=/^\W*(gli\s+)?ingredienti\b(?:\s+(?:per|x)\b[^:]*)?\s*[:.\-]?\s*/i,T_PRE=/^\W*(la\s+)?(preparazione|procedimento|esecuzione|svolgimento|come\s+(?:si\s+)?(?:prepara|fa|fare)(?:re|rla|rlo|no)?|metodo|istruzioni|lavorazione)\s*(?=[:.\-]|$)[:.\-]?\s*/i,T_NOT=/^\W*(note|nota|consigli[o]?|il consiglio|suggerimenti|suggerimento|conservazione|varianti|variante)\s*(?=[:.\-]|$)[:.\-]?\s*/i;
+const U_='(?:kg|hg|mg|gr?|grammi|chil[oi]|etti|etto|ml|cl|dl|lt?|litr[oi]|cucchiai(?:o|ni|no)?|tazz(?:a|e|ina|ine)|bicchier(?:e|i|ino|ini)|pizzic(?:o|hi)|spicchi?o?|fett[ae]|fogli[ae]|bustin[ae]|scatol[ae]|vasett[oi]|manciat[ae]|pz|pezz[oi]|cm)';
+const aggiusta=t=>t.replace(/^1[lI1]?(?=uov[oa]\b)/,'1 ').replace(/[“”«»]/g,'"').replace(/[‘’`´]/g,"'").replace(/\s+/g,' ').replace(/(?<=\d)[oO](?=[\doO]|\s?(?:g|gr|kg|ml|cl|dl)\b)/g,'0').replace(/(?<=\d)[oO](?=\s)/g,'0').replace(/^[lI|]\s?(?=(?:kg|l|litro|cucchia|bicchier|pizzico|spicchio|uovo|limone)\b)/,'1 ').replace(/(\d)\s*(kg|gr|g|ml|cl|dl|l)\b\.?/gi,'$1 $2').trim();
+const punto=t=>t.replace(/^['"]\s*(?=[a-zà-ù])/i,'').replace(/^\s*(?:[•·●▪■◆*°»>\-–—]|[eo] (?=\d))\s*/,'');
+const isIng=t=>{t=punto(t);if(t.length>75||/[.;]\s+[A-ZÀ-Ù]/.test(t))return false;return new RegExp('^(?:circa |mezz[oa] |un[oa]? (?:'+U_+')\\b|(?:'+NUM+')\\s*(?:-\\s*\\d+\\s*)?(?:'+U_+'\\b|[a-zà-ù]))','i').test(t)&&!/^\d+[.)]\s/.test(t)&&!/^\d+\s*(minut|or[ae]|giorn|°)/i.test(t)||/\bq\.?\s?b\b/i.test(t)||new RegExp('[\\s:]'+NUM+'\\s*'+U_+'\\.?$','i').test(t)};
+const minuti=t=>{let m,s=0;if(m=t.match(/(\d+)\s*(?:h|or[ae])\b(?:\s*(?:e\s*)?(\d+|mezza))?/i))s=m[1]*60+(m[2]==='mezza'?30:+m[2]||0);else if(m=t.match(/(\d+)\s*(?:'|min)/i))s=+m[1];else if(/mezz'?\s?ora/i.test(t))s=30;return s};
+function capisci(L){
+  L=L.map(l=>{let t=aggiusta(l.t),d=l.d;const x=t.match(/^(\d{1,2})1 di (?=alcool|alcol|acqua|latte|vino|olio|brodo|panna|grappa|aceto|mosto|succo)/i);if(x&&l.h){t=t.replace(/^(\d{1,2})1 di /,'$1 l di ');d=1}return {...l,t,d}}).filter(l=>l.t&&!/^(pag(ina)?\.?\s*)?\d{1,3}$/i.test(l.t)&&!/^https?:\S+$/.test(l.t));
+  const o={name:'',ing:[],steps:[],note:'',resa:'',um:'',prep:'',cook:'',rip:'',cons:'',diff:'',cat:''},all=L.map(l=>l.t).join('\n');let m;
+  // dati sparsi
+  if(m=all.match(/(?:per|x|dosi(?: per)?|porzioni|persone)\s*:?\s*(?:circa\s+)?(\d+)\s*(?:[-\/]\s*\d+\s*)?(persone|person[ae]|porzioni|commensali|vasett[oi]|barattol[oi]|bottigli[ae]|litr[oi]|pezzi)?/i)){const u=(m[2]||'persone').toLowerCase();if(m[2]||/^(porzioni|persone|dosi)/i.test(m[0])){o.resa=m[1];o.um=/^(vasett|barattol)/.test(u)?'vasetti':/^bottigli/.test(u)?'bottiglie':/^litr/.test(u)?'litri':u==='pezzi'?'pezzi':'persone'}}
+  const dato=(re)=>{const x=all.match(new RegExp('(?:^|[\\s•|,;–-])(?:tempo\\s+(?:di\\s+)?)?(?:'+re+')\\s*[:.]?\\s*(?:circa\\s+)?((?:\\d+|mezz)[^\\n,;|•]{0,24})','i'));return x?minuti(x[1])||'':''};
+  o.prep=dato('preparazione');o.cook=dato('cottura');
+  if(m=all.match(/(?:riposo|macerazione|macerare|riposare|infusione)[^.\n]{0,40}?(\d+)\s*giorni/i))o.rip=m[1];else if(m=all.match(/(\d+)\s*giorni\s+(?:di\s+)?(?:riposo|macerazione|infusione)/i))o.rip=m[1];
+  if(m=all.match(/(?:si\s+)?conserva[^.\n]{0,50}?(\d+)\s*(mesi|ann[oi])/i))o.cons=/ann/i.test(m[2])?m[1]*12:m[1];
+  if(m=all.match(/difficolt[àa]'?\s*:?\s*(facile|bassa|media|difficile|alta|elevata)/i))o.diff=/facile|bassa/i.test(m[1])?'Facile':/media/i.test(m[1])?'Media':'Difficile';
+  const info=t=>/^(?:tempo\b|(?:preparazione|cottura|riposo)\s*:?\s*(?:circa\s*)?(?:\d|mezz)|difficolt|dos[ie]\b|per \d+ person|porzioni|persone\s*:?\s*\d|\d+ (?:persone|porzioni)$|calorie|costo\b|stampa|condividi|vota|salva ricetta)/i.test(t);
+  // titolo: la riga più grande in alto, oppure la prima riga sensata
+  const f=L.findIndex(l=>T_ING.test(l.t)),top=L.slice(0,f>0?f:Math.max(3,Math.ceil(L.length*.35))).filter(l=>!info(l.t)&&!T_PRE.test(l.t)&&/[a-zà-ù]{3}/i.test(l.t)&&l.t.length<70);
+  let ti=null;if(top.length){const hm=Math.max(...top.map(l=>l.h));ti=hm?top.find(l=>l.h>=hm*.85):top.find(l=>!isIng(l.t));if(ti){const i=L.indexOf(ti);let n=ti.t;const nx=L[i+1];if(ti.h&&nx&&nx.h>ti.h*.8&&nx.h>1.35*(L.map(l=>l.h).sort((a,b)=>a-b)[L.length>>1])&&!T_ING.test(nx.t)&&!info(nx.t)){n+=' '+nx.t;L.splice(i+1,1)}L.splice(i,1);n=n.replace(/^[^\p{L}\d]+|[^\p{L}\d)!]+$/gu,'');o.name=n===n.toUpperCase()?n[0]+n.slice(1).toLowerCase():n}}
+  // sezioni
+  let sec='';const I=[],S=[],N=[],pre=[];const hasI=L.some(l=>T_ING.test(l.t));
+  for(const l of L){let t=l.t,x;
+    if(x=t.match(T_ING)){sec='i';t=t.slice(x[0].length);if(!t||/^(?:per |x )?\d+ (?:persone|porzioni)/i.test(t))continue}
+    else if(!info(t)&&(x=t.match(T_PRE))){sec='s';t=t.slice(x[0].length);if(!t)continue}
+    else if((x=t.match(T_NOT))&&sec){sec='n';if(/conserv/i.test(x[1]))t=x[0]+t.slice(x[0].length);else t=t.slice(x[0].length);if(!t)continue}
+    if(info(t))continue;
+    if(!sec){isIng(t)?I.push({...l,t}):pre.push({...l,t});continue}
+    if(sec==='i'){const prosa=t.length>70&&!isIng(t)&&!/,.*,/.test(t)||/^[A-ZÀ-Ù][a-zà-ù]+(?:ate|ete|ite|are|ere|ire|arre|erre|ire)\b/.test(t)&&!isIng(t);if(prosa)sec='s'}
+    (sec==='i'?I:sec==='s'?S:N).push({...l,t})}
+  if(!S.length)S.push(...pre.filter(l=>l.t.length>25||pre.some(q=>q!==l&&q.p===l.p)));else if(!hasI)N.unshift(...pre);
+  // ingredienti
+  const vg=I.map(l=>(l.t.match(/,\s/g)||[]).length);if(I.length>1&&vg.some(n=>n>1)&&vg.reduce((a,b)=>a+b,0)>=I.length&&!I.some(l=>/^[•●▪\-–]/.test(l.t)))I.splice(0,I.length,{...I[0],t:I.map(l=>l.t).join(' ')});
+  const ing=[];for(const l of I){let t=punto(l.t);const pz=t.split(/;\s*|,\s+(?!\d+\s*(?:°|min))/).filter(Boolean);const lista=pz.length>2||pz.length===2&&pz.every(isIng);
+    for(let z of lista?pz:[t]){z=z.replace(/[.,;]+$/,'').trim();if(!z)continue;const p=ing[ing.length-1];
+      if(p&&!lista&&!isIng(z)&&(/(?:\b(?:di|da|del|della|dei|per|con|e|o|a|in)|[,(])$/i.test(p)||/^\(|^(?:di|da|del|della|dei|per|con|e|o)\s/i.test(z)&&!isIng(z)))ing[ing.length-1]=p+' '+z;
+      else if(lista&&p&&l!==I[0]&&z===pz[0]&&/^[a-zà-ù]/.test(z)&&!isIng(z)&&!/[,.]$/.test(I[I.indexOf(l)-1]?.t||','))ing[ing.length-1]=p+' '+z;
+      else ing.push(/^per (?:la|il|lo|l'|le|i|gli)\b/i.test(z)&&!z.endsWith(':')?z+':':z)}}
+  o.ing=ing;o.dub=I.filter(l=>l.d&&/\d/.test(l.t)).map(l=>punto(l.t)).filter(t=>t.length<80).slice(0,8);
+  // passaggi: frasi intere, anche se spezzate su più righe
+  let par=[],lp=null;for(const l of S){const nuovo=/^\d{1,2}[.)]\s*/.test(l.t)||/^[•●▪]/.test(l.t);let t=punto(l.t).replace(/^\d{1,2}[.)]\s*/,'');if(!t)continue;const u=par.length-1;
+    if(u<0||nuovo||lp!==l.p&&/[.!:]$/.test(par[u]))par.push(t);else par[u]=/[a-zà-ù]-$/.test(par[u])&&/^[a-zà-ù]/.test(t)?par[u].slice(0,-1)+t:par[u]+' '+t;lp=l.p}
+  for(const p of par){let b='';for(const s of p.split(/(?<=[a-zà-ù)\d]{2}[.!])\s+(?=[A-ZÀ-Ù])/)){b=b?b+' '+s:s;if(b.length>=45){o.steps.push(b);b=''}}if(b)o.steps.length&&b.length<30&&p!==b?o.steps[o.steps.length-1]+=' '+b:o.steps.push(b)}
+  o.note=N.map(l=>l.t).join(' ');
+  const c=cats(),z=nrm(o.name),K=[[/marmellat/,'Marmellate'],[/confettur/,'Confetture'],[/gelatin/,'Gelatine'],[/liquor|nocino|limoncel|grappa|amaro/,'Liquori'],[/scirop/,'Sciroppi'],[/passata|salsa|sugo|pesto/,'Salse e passate'],[/sott'?\s?olio/,'Sottoli'],[/sott'?\s?aceto|giardiniera/,'Sottaceti'],[/torta|crostata|ciambell|plumcake/,'Torte']].find(([r,k])=>r.test(z)&&c.includes(k));o.cat=K?K[1]:'';
+  return o}
+
+async function readPages(){
+  const ctl=reading=new AbortController();readMsg='';rawT='';dice('Leggo la ricetta…');drawScan();ctl.signal.onabort=()=>{const w=ocrW;ocrW=null;avanza=()=>{};w?.terminate().catch(()=>{});if(reading===ctl){reading=null;readMsg='Lettura fermata.';drawScan()}};
+  try{const L=[],foto=pages.filter(p=>p.b&&!((p.text||'').length>80));let n=0,cf=[],k=0;
+    for(const p of pages){if(reading!==ctl)return;let R;if((p.text||'').length>80||!p.b)R=righe(p.text||'');else{const r=await leggiFoto(p,++n,foto.length,ctl);R=r.L;if(r.L.length)cf.push(r.c)}if(R.length){R.forEach(l=>L.push({...l,p:k+l.p}));k+=1000}}
+    if(reading!==ctl)return;reading=null;rawT=L.map((l,i)=>(i&&l.p!==L[i-1].p?'\n':'')+l.t).join('\n');
+    if(!L.length){readMsg='Non ho trovato testo in questa foto. Prova con più luce, la pagina dritta e ferma, e riempi l’inquadratura con la ricetta.';return drawScan()}
+    const o=capisci(L),s=(i,v)=>{$(i).value=v};s('name',o.name);if(o.cat)s('cat',o.cat);if(o.diff)s('diff',o.diff);s('resa',o.resa);if(o.um){const e=$('um');if(![...e.options].some(q=>q.value===o.um))e.add(new Option(o.um,o.um),e.options[e.options.length-1]);s('um',o.um)}for(const i of['prep','cook','rip','cons'])s(i,o[i]);s('ing',o.ing.join('\n'));s('steps',o.steps.join('\n'));s('note',o.note);$('f').dispatchEvent(new Event('input'));
+    const c=cf.length?Math.min(...cf):100,no=[!o.name&&'il nome',!o.ing.length&&'gli ingredienti',!o.steps.length&&'la preparazione'].filter(Boolean);
+    readMsg=(c<62?'Il testo si legge male: se è scritto a mano o la foto è mossa, conviene copiare la ricetta a mano. Controlla tutto con attenzione.':'Testo letto e distribuito nel modulo. Controlla bene dosi e tempi prima di salvare.')+(no.length?'\n\nNon ho riconosciuto '+no.join(' e ')+': copia le parti che mancano dal testo letto, qui sotto.':'')+(o.dub.length?'\n\nDosi lette con poca sicurezza, confrontale con l’originale:\n'+o.dub.map(t=>'- '+t).join('\n'):'');drawScan()
+  }catch(e){if(reading!==ctl)return;reading=null;ocrW=null;readMsg=e?.m||'Lettura non riuscita. La prima volta serve la connessione per scaricare il lettore: controllala e riprova.';drawScan()}}
+
+// ---- collegamento con la dispensa ----
+const STOP=new Set('di del della dello dei degli delle dal dalla da al alla allo ai agli alle con ed in il lo la gli le per qb circa un una uno anche ben kg hg mg gr grammi chilo chili etti etto ml cl dl lt litro litri cucchiaio cucchiai cucchiaino cucchiaini tazza tazze bicchiere bicchieri pizzico spicchio spicchi fetta fette foglia foglie bustina bustine pezzo pezzi bottiglia bottiglie vasetto vasetti sacchetto sacchetti fresco fresca freschi fresche'.split(' '));
+const toks=s=>nrm(s).replace(/\([^)]*\)/g,' ').split(/[^a-z]+/).filter(w=>w.length>1&&!STOP.has(w)).map(w=>w.length>3?w.replace(/h?[aeiou]+$/,''):w);
+const auto=(t,L)=>{const A=toks(t);if(!A.length)return null;let best=null,bs=0;for(const it of L){const B=toks(it.name);if(!B.length||!B.includes(A[0]))continue;const s=B.every(w=>A.includes(w))?20+B.length:A.every(w=>B.includes(w))?10:0;const z=s&&s+(it.qty>0?.5:0);if(z>bs){bs=z;best=it}}return best};
+const lk=t=>toks(t).join(' ');
+function linked(r,t,L){const k=lk(t),m=r.disp?.[k];return m===''?null:(m&&L.find(i=>i.id===m))||auto(t,L)}
+const ING=r=>lines(r.ing).filter(t=>!/:$/.test(t));
+const nq=n=>(Math.round(n*100)/100).toLocaleString('it-IT');
+const MIS={g:['g',1],gr:['g',1],grammi:['g',1],kg:['g',1000],hg:['g',100],etti:['g',100],etto:['g',100],ml:['l',1],cl:['l',10],dl:['l',100],l:['l',1000],lt:['l',1000],litro:['l',1000],litri:['l',1000]};
+function serve(t,it){const n=qty(t);if(!n)return '';const m=t.match(new RegExp(NUM+'\\s*(kg|hg|grammi|gr|g|etti|etto|ml|cl|dl|litri|litro|lt|l)\\b','i')),u=m&&MIS[m[1].toLowerCase()];
+  if(!u)return it.unit==='pezzi'?Math.min(it.qty,n):'';let per=MIS[it.unit];if(per&&per[0]===u[0])return Math.min(it.qty,Math.round(n*u[1]/per[1]*100)/100);
+  const lot=(it.lots||[]).find(l=>l.qty>0&&+l.pq>0&&MIS[l.pu]?.[0]===u[0]);return lot?Math.min(it.qty,Math.ceil(n*u[1]/(lot.pq*MIS[lot.pu][1])*2)/2):''}
+function linkDlg(id,t){const r=S['r_'+id],L=DSP.items(),it=linked(r,t,L);
+  dlg(`<h3>${esc(t)}</h3>${it?`<p>In dispensa: <b>${esc(it.name)}</b>, ${it.qty>0?esc(nq(it.qty)+' '+it.unit):'finito'}${it.place?' · '+esc(it.place):''}</p>`:'<p>Non è collegato a nessun prodotto della dispensa.</p>'}
+  <label class="lb">Prodotto collegato<select id="lp"><option value="">Nessuno</option>${L.sort((a,b)=>a.name.localeCompare(b.name,'it')).map(i=>`<option value="${esc(i.id)}"${it&&i.id===it.id?' selected':''}>${esc(i.name)}</option>`).join('')}</select></label>
+  <div class="btns"><button class="btn" id="ls">Salva</button>${it?'<button class="btn o" id="lo">Apri in Dispensa</button>':''}<button class="btn o" id="lx">Annulla</button></div>`);
+  $('lx').onclick=shut;if($('lo'))$('lo').onclick=()=>{shut();DSP.open(it.id)};
+  $('ls').onclick=()=>{if(put('r_'+id,{...S['r_'+id],disp:{...(S['r_'+id].disp||{}),[lk(t)]:$('lp').value}})){shut();det(id)}}}
+function fatta(id){
+  const r=S['r_'+id],L=DSP.items(),f=view.id===id?view.p/base(r):1,use=new Map();
+  for(const t of ING(r)){const it=linked(r,t,L);if(!it||!(it.qty>0))continue;const s=serve(scale(t,f),it),o=use.get(it.id);if(o){if(s!=='')o.s=Math.min(it.qty,Math.round(((+o.s||0)+s)*100)/100)}else use.set(it.id,{it,s})}
+  const key=lk(r.name),mine=L.find(i=>i.ric===id)||L.find(i=>lk(i.name)===key),U=DSP.units(),C=DSP.cats(),um=ums(r),un=U.includes(um)?um:U[0];
+  const cat=C.includes(r.cat)?r.cat:/liquor/i.test(r.cat)&&C.includes('Liquori')?'Liquori':/torte|dolci/i.test(r.cat)&&C.includes('Altro')?'Altro':C.includes('Conserve')?'Conserve':C[0];
+  dlg(`<h3>Ho fatto: ${esc(r.name)}</h3><label class="lb">Data<input type="date" id="cd" value="${today()}"></label><label class="lb">Commento<input id="cn" placeholder="Es. meno zucchero, frutta del nostro orto"></label>
+  ${use.size?`<b>Togli dalla dispensa</b><p class="mut">Controlla le quantità. Lascia vuoto quello che non hai usato.</p>${[...use.values()].map(({it,s})=>`<div class="row"><label for="u_${esc(it.id)}" style="flex:1">${esc(it.name)}<br><span class="mut">ne hai ${esc(nq(it.qty)+' '+it.unit)}</span></label><input id="u_${esc(it.id)}" data-u="${esc(it.id)}" type="number" inputmode="decimal" min="0" max="${it.qty}" step="any" value="${s}" style="width:96px"></div>`).join('')}`:''}
+  <label class="lb">Quantità ottenuta<input id="cq" placeholder="Es. 7 vasetti da 250 g"></label>
+  <p id="me" role="alert" style="color:var(--pomt);font-weight:600;margin:0"></p><div class="btns"><button class="btn" id="co">Registra</button><button class="btn o" id="cx">Annulla</button></div>`);
+  $('cx').onclick=shut;
+  $('co').onclick=()=>{const x=S['r_'+id],d=$('cd').value||today(),err=t=>{$('me').textContent=t},T=[];
+    for(const e of $('dlgIn').querySelectorAll('[data-u]')){const q=+e.value||0;if(q>0){const i=L.find(z=>z.id===e.dataset.u);if(q>i.qty)return err('Di '+i.name+' hai solo '+nq(i.qty)+' '+i.unit+'.');T.push({id:i.id,q})}}
+    if(!DSP.ready())return err('La dispensa si sta ancora caricando: riprova tra un momento.');
+    const pr=+x.rip?plus(d,+x.rip):'',ex=+x.cons?plus(pr||d,0,+x.cons):'',cm=$('cn').value.trim();
+    if(!put('r_'+id,{...x,log:[...(x.log||[]),{d,n:cm,q:$('cq').value.trim(),pr,ex}]}))return;
+    if(T.length)DSP.take(T,d,'Ricetta: '+x.name);
+    shut();det(id);toast('Preparazione registrata')}}
+
+const OK='ricette_app_aperta',keep=()=>ls.set(OK,view);
+function imgDlg(id){
+  const r=S['r_'+id];if(!r)return;const again=()=>{shut();VW[cur](curId)};
+  dlg(`<h3>Immagine per ${esc(r.name)}</h3><div class="btns"><label class="btn">Scatta foto<input type="file" id="ic1" accept="image/*" capture="environment" aria-label="Scatta foto"></label><label class="btn o">Dalla libreria<input type="file" id="ic2" accept="image/*" aria-label="Scegli dalla libreria"></label></div>
+  <b>Oppure scegli un'icona</b><div class="ics">${Object.keys(ICO).map(k=>`<button data-ico="${k}" class="${useI(r)&&r.icon===k?'on':''}">${icoS(k)}${ICO[k][0]}</button>`).join('')}</div>
+  <div class="btns">${useI(r)?`<button class="btn o" id="i0">${r.photo?'Usa la foto':'Togli icona'}</button>`:''}${r.photo?'<button class="btn r" id="p9">Elimina foto</button>':''}<button class="btn o" id="ix">Annulla</button></div>`);
+  $('dlgIn').scrollTop=0;$('ix').onclick=shut;
+  $('dlgIn').querySelectorAll('[data-ico]').forEach(b=>b.onclick=()=>{if(put('r_'+id,{...S['r_'+id],icon:b.dataset.ico,tile:'icon'}))again()});
+  if($('i0'))$('i0').onclick=()=>{if(put('r_'+id,{...S['r_'+id],icon:'',tile:''}))again()};
+  if($('p9'))$('p9').onclick=()=>ask('Eliminare la foto di questa ricetta?','Elimina',()=>{const x=S['r_'+id],o=x.photo;if(put('r_'+id,{...x,photo:'',tile:''})){if(o)assets?.delete(o).catch(()=>{});VW[cur](curId)}});
+  const up=async e=>{const fl=e.target.files[0];if(!fl)return;if(!assets)return toast('Qui non è possibile salvare foto');if(mode==='wait')return toast('Attendi il caricamento');
+    $('dlgIn').innerHTML='<h3 role="status">Carico la foto…</h3>';
+    try{const a=await assets.upload(await jpeg(fl,1400)),x=S['r_'+id],o=x?.photo;if(x&&put('r_'+id,{...x,photo:a.id,tile:''})){if(o)assets.delete(o).catch(()=>{});toast('Foto aggiunta')}}catch(x){toast('Foto non caricata: riprova')}again()};
+  $('ic1').onchange=up;$('ic2').onchange=up}
+const VW={home,form,cerca,spesa,gest,det};
+function go(v,id){cur=v;curId=id||null;if(v!=='form'){reading?.abort();reading=null;ocrW?.terminate().catch(()=>{});ocrW=null}if(v!=='det'){awake(false);parent.Ponte.sync();if(mode!=='wait')ls.set(OK,null)}document.querySelectorAll('.tab').forEach(t=>{const on=t.dataset.v===v;t.classList.toggle('on',on);on?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')});VW[v](id);if(cur==='det')awake(true);window.scrollTo(0,0)}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{first=null;go(t.dataset.v)});$('btnHome').onclick=()=>{first=null;go('home')};
+V.addEventListener('click',e=>{const o=e.target.closest('[data-open]'),m=e.target.closest('[data-img]'),f=e.target.closest('[data-fav]'),h=e.target.closest('[data-hc]');
+  if(m)imgDlg(m.dataset.img);else if(o)go('det',o.dataset.open);else if(h){hcat=h.dataset.hc;const x=V.querySelector('.scroll').scrollLeft;home();V.querySelector('.scroll').scrollLeft=x}
+  else if(f){const r=S['r_'+f.dataset.fav];if(r&&put('r_'+r.id,{...r,fav:!r.fav}))cur==='cerca'?cerca():VW[cur](curId)}});
+const redraw=()=>{if(cur==='form')return;if($('dlg').classList.contains('on')||(V.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.type!=='checkbox'))return;const y=scrollY;VW[cur](curId);scrollTo(0,y)};
+
+window.Ric={aperta:()=>cur==='det',open(id){if(S['r_'+id])go('det',id)},refresh(){redraw()},rows:()=>recs().map(r=>({'Ricetta':r.name,'Categoria':r.cat||'','Resa':base(r)&&(+r.resa||+r.por)?nq(base(r))+' '+ums(r):'','Ingredienti':r.ing||'','Preparazione':r.steps||'','Riposo (giorni)':+r.rip||'','Si conserva (mesi)':+r.cons||'','Volte fatta':(r.log||[]).length,'Note':r.note||'','Provenienza':r.src||''})),
+  per(it){const L=DSP.items(),R=recs();return {usa:R.filter(r=>ING(r).some(t=>linked(r,t,L)?.id===it)).map(r=>({id:r.id,name:r.name})),fa:R.filter(r=>L.find(i=>i.id===it)?.ric===r.id).map(r=>({id:r.id,name:r.name}))}}};
+window.claude?.hot?.snapshot(()=>({cur,curId,hcat,flt,draft,view}));
+let first=null;
+function start(d){if(d&&VW[d.cur]){({hcat='',flt=flt,draft=null,view={}}=d);first=[d.cur,d.curId]}else{const o=ls.get(OK);if(o&&o.id&&o.p>0){view={i:{},s:{},...o};first=['det',o.id]}}
+  if(first&&!['det','form'].includes(first[0]))go(...first);else if(first&&first[0]==='form'&&!first[1])go('form');else go('home');link()}
+function loaded(){if(first){const f=first;first=null;if(f[1]&&S['r_'+f[1]]&&cur==='home')return go(...f)}redraw()}
+function local(t){mode='local';S=ls.get(LK)||{};st(t);loaded()}
+async function link(){
+  try{
+    if(!window.claude?.use)return local('Attenzione: le ricette restano solo su questo dispositivo');
+    const slow=setTimeout(()=>st('Collegamento lento, attendo le ricette…'),10000);
+    const [db,us,as]=await Promise.all(['db','user','assets'].map(n=>window.claude.use(n).catch(()=>null)));assets=as;
+    const me=us&&await us.id();if(!db||!me){clearTimeout(slow);return local('Attenzione: accedi a Claude per salvare le ricette nel tuo account')}
+    col=db.collection('data/users/'+me);
+    col.onSnapshot(sn=>{clearTimeout(slow);const cache=sn.metadata?.fromCache;if(cache&&!sn.docs.length)return;
+      const N={};sn.docs.forEach(x=>{if(!pend[x.id]&&(x.id.startsWith('r_')||x.id==='spesa'||x.id==='ricettario'))N[x.id]=JSON.parse(JSON.stringify(x.data()||{}))});for(const k in pend)if(pend[k]&&S[k])N[k]=S[k];
+      const same=JSON.stringify(N)===JSON.stringify(S),was=mode;S=N;if(cache&&was==='wait'){redraw();return}
+      mode='db';if(was!=='db'){st('');const o=ls.get(LK);if(o){Object.keys(o).forEach(k=>{if(k.startsWith('r_')&&!S[k])put(k,o[k])});ls.set(LK,null)}loaded()}else if(!same)redraw()},
+      ()=>{clearTimeout(slow);st('Non riesco a leggere le ricette: controlla la connessione e riapri l\'app')});
+  }catch(e){st('Non riesco a leggere le ricette: controlla la connessione e riapri l\'app')}}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+<\/script>
+</body>
+</html>
+</script>
+<script>
+window.ICOX={miele:['Miele','<rect x="13" y="18" width="38" height="39" rx="9" fill="#c9d9f4"/><path d="M16 26h32v23a5 5 0 0 1-5 5H21a5 5 0 0 1-5-5z" fill="#f2b705"/><rect x="15" y="9" width="34" height="10" rx="3" fill="#8a5a2b"/><path d="M32 30l8 4.500v9L32 48l-8-4.500v-9z" fill="#fff3c9" stroke="#b07d00" stroke-width="2"/>'],
+olio:['Olio','<path d="M26 14h12v8c0 5 7 7 7 14v18a5 5 0 0 1-5 5H24a5 5 0 0 1-5-5V36c0-7 7-9 7-14z" fill="#c9d9f4"/><path d="M22 35h20v18a3 3 0 0 1-3 3H25a3 3 0 0 1-3-3z" fill="#a9b13a"/><rect x="26" y="5" width="12" height="10" rx="2" fill="#4c5a1a"/><ellipse cx="32" cy="45" rx="5" ry="6.500" fill="#5d6b1f"/><path d="M33 39c2-4 6-4 8-3-1 3-4 5-8 3z" fill="#3d8b37"/>'],
+salsa:['Salsa di pomodoro','<rect x="14" y="18" width="36" height="39" rx="8" fill="#c9d9f4"/><path d="M17 25h30v24a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5z" fill="#d8341f"/><rect x="16" y="9" width="32" height="10" rx="3" fill="#8a8f96"/><circle cx="32" cy="41" r="8" fill="#fff"/><circle cx="32" cy="42" r="5.500" fill="#d8341f"/><path d="M28 37l4 2 4-2-2-3h-4z" fill="#3d8b37"/>'],
+piselli:['Piselli','<path d="M5 40C16 16 44 8 60 18 54 44 24 58 5 40z" fill="#3d8b37"/><path d="M11 38c10-16 32-24 44-17C48 40 26 50 11 38z" fill="#8ccf6a"/><g fill="#57a84c"><circle cx="21" cy="37" r="5.500"/><circle cx="32" cy="32" r="6.500"/><circle cx="44" cy="26" r="5.500"/></g>'],
+gelo:['Surgelati','<g stroke="#4f8fc0" stroke-width="4" stroke-linecap="round" fill="none"><path d="M32 6v52M9.500 19l45 26M54.500 19l-45 26"/><path d="M25 11l7 6 7-6M25 53l7-6 7 6M9 28l9-3-2-9M55 36l-9 3 2 9M55 28l-9-3 2-9M9 36l9 3-2 9"/></g>'],
+vino:['Vino','<path d="M27 5h10v16c0 5 6 7 6 14v20a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4V35c0-7 6-9 6-14z" fill="#3c4a22"/><path d="M27 5h10v12H27z" fill="#7a1f33"/><rect x="21" y="36" width="22" height="14" fill="#fff"/><circle cx="29" cy="42" r="2.500" fill="#7a1f33"/><circle cx="35" cy="42" r="2.500" fill="#7a1f33"/><circle cx="32" cy="46" r="2.500" fill="#7a1f33"/>'],
+farina:['Farina','<path d="M15 14h34l4 40a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5z" fill="#efe0c4"/><path d="M15 14l3-8h28l3 8z" fill="#d8c096"/><path d="M42 59l4-45h3l4 40a5 5 0 0 1-5 5z" fill="#d8c096"/><path d="M29 50V30M29 34c-5 0-7-3-7-6 5 0 7 2 7 6zM29 34c5 0 7-3 7-6-5 0-7 2-7 6zM29 42c-5 0-7-3-7-6 5 0 7 2 7 6zM29 42c5 0 7-3 7-6-5 0-7 2-7 6z" stroke="#a87721" stroke-width="2" fill="#e9b565"/>'],
+formaggio:['Formaggio','<path d="M5 36L42 12c10 2 17 10 17 24z" fill="#f7d774"/><path d="M5 36h54v17H5z" fill="#f2b705"/><g fill="#c98f00"><circle cx="18" cy="45" r="4"/><circle cx="39" cy="43" r="5"/><circle cx="51" cy="49" r="2.500"/></g>'],
+salume:['Salumi','<path d="M13 39L38 14c6-6 18 6 12 12L25 51c-6 6-18-6-12-12z" fill="#a8321f"/><ellipse cx="19" cy="45" rx="9" ry="6.500" transform="rotate(45 19 45)" fill="#e0705c"/><g fill="#fff"><circle cx="17" cy="43" r="1.800"/><circle cx="22" cy="46" r="1.800"/><circle cx="18" cy="49" r="1.500"/></g><path d="M46 17l8-9" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>'],
+};
+document.getElementById('ricF').srcdoc=document.getElementById('ricT').textContent.replaceAll('<\\','<');
+</script>
+</body>
+</html>

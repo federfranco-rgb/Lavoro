@@ -716,6 +716,20 @@ navigator.storage?.persist?.().catch(()=>{});
   <div class="df"><button class="del" id="dmDel">Elimina</button><span class="sp"></span><button id="dmAn">Annulla</button><button class="p" id="dmOk">Salva</button></div>
 </dialog>
 
+<dialog id="dlgI">
+  <div class="dh in"><h2 style="font-size:24px">Imbottiglia dallo sfuso</h2></div>
+  <div class="db">
+    <p id="imV" style="margin:0;font-weight:700"></p>
+    <label>Data<input id="imD" type="date"></label>
+    <div class="seg" id="imC"><button type="button" data-c="b" class="on">Bottiglie</button><button type="button" data-c="x">Bag &amp; Box</button></div>
+    <div class="two"><label id="imNl">Quante bottiglie<input id="imN" inputmode="numeric"></label><label>Formato (litri)<input id="imF" inputmode="decimal" value="0,75"></label></div>
+    <label>Litri tolti dallo sfuso<input id="imL" inputmode="decimal"></label>
+    <span class="hint" id="imH"></span>
+    <label>Note<input id="imX" placeholder="es. tappo a fungo, frizzante…"></label>
+  </div>
+  <div class="df"><span class="sp"></span><button id="imAn">Annulla</button><button class="p" id="imOk">Salva</button></div>
+</dialog>
+
 <dialog id="dlgAtt"><div class="dh"><h2 id="vaT" style="font-size:20px;overflow-wrap:anywhere">Allegato</h2></div><div class="db" id="vaB"></div><p class="note" id="vaM" style="padding:0 18px"></p><div class="df"><span class="sp"></span><button id="vaC">Chiudi</button><button class="p" id="vaD">Scarica</button></div></dialog>
 <dialog id="cf"><div class="db"><p id="cfT" style="margin:0;font-size:17px"></p></div>
   <div class="df"><span class="sp"></span><button id="cfN">No</button><button class="p" id="cfS">Sì</button></div></dialog>
@@ -1253,6 +1267,10 @@ const splitDep=s=>{const i=String(s).lastIndexOf(SEP);return i<0?[s,'']:[s.slice
 function depItems(){const o=[];
   for(const v of(Array.isArray(DEP?.voci)?DEP.voci:[]))o.push({...v,key:'uva:'+v.vino+'|'+(v.anno||''),src:'uva'});
   for(const v of(Array.isArray(DEPM?.voci)?DEPM.voci:[]))o.push({...v,key:'man:'+v.id,src:'man'});
+  for(const it of o){it.bott=(it.bott||[]).map(b=>({...b}));it.righe=[...(it.righe||[])]}
+  for(const m of(Array.isArray(DEPM?.imb)?DEPM.imb:[]).slice().sort((a,b)=>String(a.data).localeCompare(String(b.data)))){const it=o.find(x=>x.key===m.key);if(!it)continue;
+    it.sfuso=r2(num(it.sfuso)-num(m.litri));const b=it.bott.find(x=>x.tipo===m.tipo);if(b)b.n=num(b.n)+num(m.n);else it.bott.push({tipo:m.tipo,n:num(m.n),l:num(m.l)});
+    it.righe.push({data:m.data,desc:'Imbottigliato dallo sfuso: '+fmtN(num(m.n))+' \u00d7 '+m.tipo+(m.note?' · '+m.note:''),litri:num(m.litri),imb:m.id})}
   return o}
 function venduto(key,tipo,exId){let n=0,l=0;for(const x of MOV){if(x.mov!=='E'||!x.dep||x.id===exId)continue;const[k,t]=splitDep(x.dep);if(k!==key||t!==tipo)continue;n+=num(x.qta);l+=(x.qta||0)*(lConf(x.conf)||1)}return{n,l}}
 function giac(it,exId){const b=(it.bott||[]).map(x=>{const v=venduto(it.key,x.tipo,exId);return{...x,vend:v.n,rest:num(x.n)-v.n}});
@@ -1295,9 +1313,9 @@ function renderDep(){try{homeDep()}catch(e){}const I=depItems();
 function DEPCARD(it,g){return `<details class="grp"><summary><div class="gh"><b>${esc(it.vino)}${it.anno?' '+esc(it.anno):''}</b><span class="am">${esc(fL(g.l))} L<small>${esc(it.colore||'')}${it.src==='man'?' · aggiunto qui':' · dalla Cantina'}</small></span></div>
     <div class="cf" style="grid-template-columns:repeat(2,minmax(0,1fr))">${g.b.map(x=>`<span>${esc(x.tipo)}<b>${esc(fmtN(x.rest)||'0')} ${ab(x.tipo)}</b><i>${x.vend?'di '+esc(fmtN(num(x.n)))+', vendute '+esc(fmtN(x.vend)):esc(fL(x.rest*num(x.l)))+' L'}</i></span>`).join('')}${g.sf.tot?`<span>Sfuso<b>${esc(fL(g.sf.rest))} L</b><i>${g.sf.vend?'di '+esc(fL(g.sf.tot))+' L, venduti '+esc(fL(g.sf.vend))+' L':''}</i></span>`:''}</div>
     <span class="more">Dettaglio</span></summary>
-    <div class="det">${(it.righe||[]).map(r=>`<div class="dr"><div class="gh"><span>${esc(itD(String(r.data||'')))} · ${esc(r.desc||'')}</span><span class="am">+ ${esc(fL(num(r.litri)))} L</span></div>${r.dove?`<div class="ds">${esc(r.dove)}</div>`:''}</div>`).join('')}
+    <div class="det">${(it.righe||[]).map(r=>`<div class="dr"><div class="gh"><span>${esc(itD(String(r.data||'')))} · ${esc(r.desc||'')}</span><span class="am">${r.imb?'⇄ ':'+ '}${esc(fL(num(r.litri)))} L</span></div>${r.dove?`<div class="ds">${esc(r.dove)}</div>`:''}${r.imb?`<div class="ds"><button data-imbdel="${esc(r.imb)}">Annulla questo imbottigliamento</button></div>`:''}</div>`).join('')}
     ${MOV.filter(x=>x.mov==='E'&&x.dep&&(it.keys||[it.key]).includes(splitDep(x.dep)[0])).sort((a,b)=>a.data.localeCompare(b.data)).map(x=>`<div class="dr"><div class="gh"><span>${esc(itD(x.data))} · venduto${x.desc?' · '+esc(x.desc):''}</span><span class="am out">− ${esc(fmtN(x.qta))}${x.conf?' '+esc(x.conf):''}</span></div></div>`).join('')}
-    ${it.note?`<div class="dr"><div class="ds">${esc(it.note)}</div></div>`:''}${it.src==='man'?`<div class="dr"><button data-dm="${esc(it.id)}">Modifica</button></div>`:''}</div></details>`}
+    ${it.note?`<div class="dr"><div class="ds">${esc(it.note)}</div></div>`:''}<div class="dr" style="display:flex;gap:8px;flex-wrap:wrap">${g.sf.rest>0?`<button class="p" data-imb="${esc((it.keys||[it.key]).join(','))}">🍾 Imbottiglia dallo sfuso</button>`:''}${it.src==='man'?`<button data-dm="${esc(it.id)}">Modifica</button>`:''}</div></div></details>`}
 let PARTITE=[];
 function setTipoDa(nome,colore){const os=[...$('iT').options],n=String(nome||'').toLowerCase(),c=String(colore||'').toLowerCase();
   const o=os.find(x=>x.value&&n&&x.value.toLowerCase().includes(n))||os.find(x=>c&&x.value.toLowerCase()==='vino '+c);if(o){$('iT').value=o.value;vRow()}}
@@ -1335,9 +1353,25 @@ function openDep(v){dEdit=v||null;dCosa=v&&!(v.bott||[]).length?'s':v&&/bag/i.te
   $('dmDel').hidden=!v;$('dmT').textContent=v?'Modifica vino in deposito':'Aggiungi vino in deposito';dSeg();$('dlgD').showModal()}
 $('dmC').onclick=e=>{const b=e.target.closest('button');if(b){dCosa=b.dataset.c;dSeg()}};
 $('bDepAdd').onclick=()=>openDep();
-$('depL').addEventListener('click',e=>{const b=e.target.closest('[data-dm]');if(!b)return;e.preventDefault();openDep((DEPM?.voci||[]).find(x=>x.id===b.dataset.dm))});
-async function saveDepM(voci){DEPM={voci};renderDep();if(DB)await DB.doc('deposito/manuale').set({voci});else toast('Deposito salvato solo su questa pagina')}
+$('depL').addEventListener('click',async e=>{const im=e.target.closest('[data-imb]');if(im){e.preventDefault();openImb(im.dataset.imb.split(','));return}
+  const dl=e.target.closest('[data-imbdel]');if(dl){e.preventDefault();if(await ask('Annullare questo imbottigliamento? Le bottiglie tornano vino sfuso.')){try{await saveDepM([...(DEPM?.voci||[])],(DEPM?.imb||[]).filter(x=>x.id!==dl.dataset.imbdel));toast('Annullato')}catch(err){toast('Errore')}}return}
+  const b=e.target.closest('[data-dm]');if(!b)return;e.preventDefault();openDep((DEPM?.voci||[]).find(x=>x.id===b.dataset.dm))});
+async function saveDepM(voci,imb){const I=imb||(Array.isArray(DEPM?.imb)?DEPM.imb:[]);DEPM={voci,imb:I};renderDep();if(DB)await DB.doc('deposito/manuale').set({voci,imb:I});else toast('Deposito salvato solo su questa pagina')}
 $('dmAn').onclick=()=>$('dlgD').close();
+let iSrc=[],iCosa='b';
+function iSeg(){for(const b of $('imC').children)b.classList.toggle('on',b.dataset.c===iCosa);$('imNl').firstChild.textContent=iCosa==='x'?'Quante Bag & Box':'Quante bottiglie';if(iCosa==='x'&&num($('imF').value)<2)$('imF').value='5';if(iCosa==='b'&&num($('imF').value)>=2)$('imF').value='0,75';iCalc()}
+function iCalc(){const l=r2(num($('imN').value)*num($('imF').value));if(l)$('imL').value=fmtN(l);const d=iSrc.reduce((s,x)=>s+x.rest,0),t=num($('imL').value);$('imH').textContent='Sfuso disponibile: '+fL(d)+' L'+(t?' · ne restano '+fL(r2(d-t))+' L':'')}
+function openImb(keys){const I=depItems();iSrc=keys.map(k=>I.find(x=>x.key===k)).filter(Boolean).map(it=>({it,rest:giac(it).sf.rest})).filter(x=>x.rest>0).sort((a,b)=>b.rest-a.rest);if(!iSrc.length){toast('Non c\u2019è sfuso disponibile');return}
+  const it=iSrc[0].it;$('imV').textContent=it.vino+(it.anno?' '+it.anno:'')+(it.tv?' · '+it.tv:'');$('imD').value=today();$('imN').value='';$('imF').value='0,75';$('imL').value='';$('imX').value='';iCosa='b';iSeg();$('dlgI').showModal()}
+$('imC').onclick=e=>{const b=e.target.closest('button');if(b){iCosa=b.dataset.c;iSeg()}};
+$('imN').oninput=iCalc;$('imF').oninput=iCalc;$('imL').oninput=()=>{const d=iSrc.reduce((s,x)=>s+x.rest,0),t=num($('imL').value);$('imH').textContent='Sfuso disponibile: '+fL(d)+' L'+(t?' · ne restano '+fL(r2(d-t))+' L':'')};
+$('imAn').onclick=()=>$('dlgI').close();
+$('imOk').onclick=async()=>{const n=num($('imN').value),l=num($('imF').value),lt=num($('imL').value);if(!n||!l){toast('Indica quantità e formato');return}if(!lt){toast('Indica i litri tolti dallo sfuso');return}
+  const disp=iSrc.reduce((s,x)=>s+x.rest,0);if(lt>disp+0.001){toast('Hai solo '+fL(disp)+' L di sfuso');return}
+  const tipo=(iCosa==='x'?'Bag & Box ':'Bottiglia ')+fmtN(l)+' L',data=$('imD').value||today(),note=$('imX').value.trim();
+  const add=[];let rl=lt,rn=n;for(let i=0;i<iSrc.length&&rl>0.0001;i++){const s=iSrc[i],last=i===iSrc.length-1||rl<=s.rest+0.0001;const tl=last?rl:s.rest,tn=last?rn:Math.round(n*tl/lt);
+    add.push({id:'i'+Date.now().toString(36)+i,key:s.it.key,data,n:tn,l,tipo,litri:r2(tl),note});rl=r2(rl-tl);rn-=tn}
+  $('dlgI').close();try{await saveDepM([...(DEPM?.voci||[])],[...(Array.isArray(DEPM?.imb)?DEPM.imb:[]),...add]);toast('Imbottigliato: '+fmtN(n)+' '+ab(tipo,1))}catch(e){toast('Non salvato: '+(e.code||'errore'))}};
 $('dmOk').onclick=async()=>{const vino=$('dmV').value.trim();if(!vino){toast('Scrivi il nome del vino');return}
   const id=dEdit?.id||'d'+Date.now().toString(36);let bott=[],sfuso=0,lt=0,desc='';
   if(dCosa!=='s'){const n=num($('dmN').value),l=num($('dmF').value);if(!n||!l){toast('Indica quantità e formato');return}const tn=(dCosa==='x'?'Bag & Box ':'Bottiglia ')+fmtN(l)+' L';bott=[{tipo:tn,n,l}];lt=r2(n*l);desc=fmtN(n)+' × '+tn}

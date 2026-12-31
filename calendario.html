@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario</title>
-<meta name="app-versione" content="2026-12-23a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2026-12-31a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -1297,8 +1297,10 @@ function renderRegali(){
 }
 // schede
 function vaiHome(){
+  if($("vmodal").classList.contains("on")) $("vmodal").classList.remove("on");
   if($("gmodal").classList.contains("on")) chiudiRegalo();
   if($("modal").classList.contains("on")) chiudiNota();
+  if(!$("tab-reg").hidden){ window.scrollTo({top:0,behavior:"smooth"}); return; }
   if($("cerca").value){ $("cerca").value=""; cercaNote(); }
   mostraTab("cal"); vaiOggi(false);
 }

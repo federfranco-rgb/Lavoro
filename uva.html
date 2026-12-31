@@ -265,6 +265,7 @@ body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
 #appV .in{color:var(--leaf)}
 #appV .pg{display:inline-block;margin-top:4px;font-size:13px;padding:2px 10px;border-radius:99px;border:1px solid currentColor;background:none;min-height:0;font-weight:600}
 #appV .pg.no{color:var(--warn)}
+#appV .pg.di{background:#ffe14d;color:#c8102e;border-color:#d9b200;font-weight:800}
 #appV .pg.si{color:var(--leaf)}
 #appV .empty{padding:40px 10px;text-align:center;color:var(--mute)}
 #appV .sum{margin:12px 0 30px}
@@ -1436,7 +1437,7 @@ function render(){
 function rowH(x){const e=x.mov==='E';const [y,mo,g]=x.data.split('-');
     return `<li class="row" data-id="${esc(x.id)}"><div class="d"><b>${esc(g)}</b>${esc(MESI[+mo-1]?.slice(0,3)||'')} ${esc(y.slice(2))}</div>
     <div><div class="t">${esc(x.tipo||'—')}${vLbl(x)?' · '+esc(vLbl(x)):''}</div>${!e&&(x.forn||x.chi)?`<div class="ds">${x.forn?esc(x.forn):''}${x.forn&&x.chi?' · ':''}${x.chi?'acquistato da '+esc(x.chi):''}</div>`:''}${!e&&x.car?`<div class="ds" style="color:var(--wine2);font-weight:600">solo a carico di ${esc(x.car)}</div>`:''}${x.qta?`<div class="ds">${esc(fmtN(x.qta))}${x.conf?' '+esc(x.conf):''} × ${esc(eur.format(x.unit))}${x.omaggio&&x.val?' · valore '+esc(eur.format(x.val)):''}</div>`:''}${e&&x.part?`<div class="ds">partita ${esc(x.part.replace('|',' '))}</div>`:''}${e&&x.cli?`<div class="ds">${x.omaggio?'omaggio a':'a'} ${esc(x.cli)}</div>`:''}${x.desc?`<div class="ds">${esc(x.desc)}</div>`:''}${(x.att||[]).length?`<div class="ds">${x.att.map(a=>`<button type="button" class="pg pay" data-att="${esc(a.id)}" data-an="${esc(a.name||'allegato')}" data-at="${esc(a.type||'')}" style="margin-right:4px">📎 ${esc(a.name||'allegato')}</button>`).join('')}</div>`:''}
-    ${x.omaggio?'<span class="pg om">Omaggio</span>':!e?`<span class="pg pay">${esc(x.pag||'Pagato')}</span>`:`<button class="pg ${x.pagato?'si':'no'}" data-pg="${esc(x.id)}">${e?(x.pagato?'Incassato':'Da incassare'):(x.pagato?'Pagato':'Da pagare')}</button>`}</div>
+    ${x.omaggio?'<span class="pg om">Omaggio</span>':!e?`<span class="pg pay">${esc(x.pag||'Pagato')}</span>`:`<button class="pg ${x.pagato?'si':'no'}${e&&!x.pagato?' di':''}" data-pg="${esc(x.id)}">${e?(x.pagato?'Incassato':'Da incassare'):(x.pagato?'Pagato':'Da pagare')}</button>`}</div>
     <div class="am ${e?'in':'out'}">${e?'+':'−'} ${esc(eur.format(x.tot))}${litri(x)?`<small>${esc(fL(litri(x)))} L</small>`:''}</div></li>`}
 
 /* ---------- cerca ---------- */

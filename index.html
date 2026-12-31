@@ -191,6 +191,7 @@ button.bar{width:100%;border:0;background:none;color:inherit;text-align:left;min
 .rate{width:6.5em!important;min-height:40px!important;text-align:right;padding:6px 8px!important}
 .pay{min-height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--acc);background:transparent;color:var(--acc2);font-weight:700;font-size:14px;white-space:nowrap;margin:2px 0}
 .pay.on{background:#3f7a25;border-color:#3f7a25;color:#fff}
+.accb{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}.accr{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}.accr:first-of-type{border-top:0}
 .sp.sp0{background:transparent!important;color:var(--mut)!important;border:1.5px solid var(--line)!important;font-weight:500}
 .ann.epg{color:var(--field)}
 .sp{min-height:40px;padding:0 12px;border-radius:10px;border:0;background:var(--field);color:#f4efdc;font-weight:600;font-size:14px;white-space:nowrap}
@@ -517,6 +518,7 @@ const itemH=(e,dt)=>{const NT=e.note?`<br><span class="s nt">Nota: ${esc(e.note)
   :`<button class="it acq" data-id="${esc(e.id)}"><span class="k">${catL(e)}</span><span>${D}<span class="t">${esc(e.mat||catL(e))}${qtaA(e)?' · '+esc(qtaA(e)):''}${CLIP(e)}</span><br><span class="s">${esc(luogo(e))}${e.forn?' · '+esc(e.forn):''}</span>${rimbH(e)?'<br><span class="s">'+rimbH(e)+'</span>':''}${NT}</span><span class="v">${fE(e.imp)}</span></button>`}
 const opts=(a,v)=>a.map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const dlist=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+const accBox=()=>{if(!cur)return'';const B=(f,t)=>(cur[f]||[]).length?`<div class="accb"><div class="l"><b>${t}</b></div>${cur[f].map((x,i)=>`<div class="accr"><span>${sD(x.d)}${x.n?' · '+esc(x.n):''}</span><b>${fE(x.a)}</b><button type="button" class="ann" data-pdel="${f}|${i}">✕ Elimina</button></div>`).join('')}</div>`:'';return `<div id="accw">${B('pgl','Acconti / pagamenti al fornitore registrati')}${B('rcl','Incassi registrati')}</div>`};
 const seg=(n,a,v)=>`<div class="seg">${a.map(([k,t])=>`<label><input type="radio" name="${n}" value="${k}"${k===v?' checked':''}><span>${t}</span></label>`).join('')}</div>`;
 function openForm(k,e){
  const x=e||{k,d:sel,dove:'mio',chi:S.persone[0]||'Titolare',tipo:'man'};cur=x;
@@ -564,6 +566,7 @@ function openForm(k,e){
   <div class="l"><label class="l">Pagamento al fornitore / terzista</label>${seg('pg',[['si','Pagato'],['no','Da pagare']],x.pg||'si')}</div>
   <div class="l"><label class="l">Allegati</label><div id="atl"></div><label class="btn atb" id="atb">+ Aggiungi allegato (foto o PDF)<input type="file" id="atf" accept="image/*,application/pdf" multiple hidden></label><div class="note" id="atn"></div></div>
   <label class="l">Note<textarea name="note" rows="2">${esc(x.note)}</textarea></label>${dlist('dl-c',S.clienti)}`;
+ $('#fbody').insertAdjacentHTML('beforeend',accBox());
  $('#fbody').insertAdjacentHTML('beforeend',`<div class="err" id="ferr"></div><div class="fa">${e?'<button type="button" class="btn d" id="fdel">Elimina</button>':''}<button type="button" class="btn" id="fcan">Annulla</button><button type="submit" class="btn p">Salva</button></div>`);
  lastCalc=JSON.stringify(fasce());setTimeout(()=>{ivaT();document.querySelectorAll('#mots .mrp').forEach(pRow);mTot()});att=[...(x.att||[])];attDel=[];attNew=[];attSaved=false;renderAtt();sync();$('#ov').hidden=false;}
 function sync(){const f=$('#fbody'),dv=f.querySelector('[name=dove]:checked')?.value,tp=f.querySelector('[name=tipo]:checked')?.value;
@@ -940,7 +943,10 @@ $('#fbody').oninput=e=>{{const r=e.target.closest('.mrp');if(r){if(e.target.clas
 $('#fbody').addEventListener('focusout',e=>{if(e.target.type==='time')calcOre();const t=e.target;if(t.classList.contains('mi')){const n=pnum(t.value);t.value=n?fE(n).replace(' €',''):'';mTot()}if(t.classList.contains('mc')||t.classList.contains('mn')){const n=pnum(t.value);t.value=ec(n)}if(t.name==='cu'||t.name==='imp'||t.name==='cor'){const n=pnum(t.value);t.value=n?fE(n).replace(' €',''):''}});
 $('#fbody').addEventListener('blur',e=>{if(e.target.type==='time')calcOre()},true);
 $('#fbody').onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='np'){e.preventDefault();addP()}};
-$('#fbody').onclick=e=>{const t=e.target;if(cur?.cp&&t.closest('[data-cpt]')){const ch=[...document.querySelectorAll('#fbody [name=cpn]:checked')].map(x=>x.value);cpT=t.closest('[data-cpt]').dataset.cpt;openCustom(ch);return}if(cur?.cp&&t.closest('[data-cpall]')){const on=t.closest('[data-cpall]').dataset.cpall==='1';document.querySelectorAll('#fbody [name=cpn]').forEach(x=>x.checked=on);return}if(t.dataset.rdel!=null&&cur?.rate){const T=cur.k==='p'?S.tariffe.ph:S.tariffe.ch;T[cur.n]=(T[cur.n]||[]).filter((_,i)=>i!==+t.dataset.rdel);renderAll();openRate(cur.k,cur.n);saveS();return}if(t.id==='fcan')closeF();if(t.id==='fdel')del();if(t.id==='npb')addP();
+$('#fbody').onclick=e=>{const t=e.target;{const pd=t.closest('[data-pdel]');if(pd&&cur){if(pd.dataset.c!=='1'){pd.dataset.c='1';pd.textContent='Conferma';return}const[f,i]=pd.dataset.pdel.split('|');cur[f]=(cur[f]||[]).filter((_,j)=>j!==+i);const sum=r2(cur[f].reduce((a,x)=>a+(x.a||0),0));
+ if(f==='pgl'){cur.pgp=sum;if(resP(cur)>0.004){cur.pg='no';delete cur.pgd;delete cur.pgc;const r=document.querySelector('#fbody [name=pg][value=no]');if(r)r.checked=true}}
+ else{cur.rcp=sum;if(resR(cur)>0.004){cur.rd='';cur.rn='';const r=document.querySelector('#fbody [name=rd]');if(r)r.value=''}}
+ $('#accw').outerHTML=accBox();$('#accw').insertAdjacentHTML('beforeend','<div class="note" style="color:var(--field);font-weight:700">Eliminato: premi Salva per confermare.</div>');return}}if(cur?.cp&&t.closest('[data-cpt]')){const ch=[...document.querySelectorAll('#fbody [name=cpn]:checked')].map(x=>x.value);cpT=t.closest('[data-cpt]').dataset.cpt;openCustom(ch);return}if(cur?.cp&&t.closest('[data-cpall]')){const on=t.closest('[data-cpall]').dataset.cpall==='1';document.querySelectorAll('#fbody [name=cpn]').forEach(x=>x.checked=on);return}if(t.dataset.rdel!=null&&cur?.rate){const T=cur.k==='p'?S.tariffe.ph:S.tariffe.ch;T[cur.n]=(T[cur.n]||[]).filter((_,i)=>i!==+t.dataset.rdel);renderAll();openRate(cur.k,cur.n);saveS();return}if(t.id==='fcan')closeF();if(t.id==='fdel')del();if(t.id==='npb')addP();
  if(t.classList.contains('atx')){const a=att.splice(+t.dataset.i,1)[0];if(a){if(attNew.includes(a.id)){attNew=attNew.filter(x=>x!==a.id);assetsNS&&assetsNS.delete(a.id).catch(()=>{})}else attDel.push(a.id)}renderAtt();return}
  if(t.id==='addM'){$('#mots').insertAdjacentHTML('beforeend',(cur&&cur.k==='acq'?prow:mrow)({m:'',i:''}));[...document.querySelectorAll('#mots .mm')].pop().focus();return}
  if(t.classList.contains('mrx')){const rs=document.querySelectorAll('#mots .mr');if(rs.length>1)t.closest('.mr').remove();else{rs[0].querySelectorAll('input,select').forEach(i=>i.value='');rs[0].querySelector('.mt')&&(rs[0].querySelector('.mt').innerHTML='')}mTot();return}

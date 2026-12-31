@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario</title>
-<meta name="app-versione" content="2026-12-31a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2026-12-31b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -157,6 +157,8 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .navbot{display:flex;justify-content:space-between;gap:12px;grid-column:1/-1}
 .navbot button{flex:1;padding:14px 12px;font-size:16px;font-weight:600;border-radius:14px}
 .navbot button:last-child{text-align:right}
+.testa{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;margin:0 0 8px}.testa h1{margin:0}
+.aspese{display:flex;align-items:center;justify-content:center;height:44px;border-radius:12px;background:#0a6069;color:#fff;font-weight:600;text-decoration:none}.aspese:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .tabs{display:flex;gap:6px;margin:0 0 12px}
 .tabs button{flex:1;height:44px;font-weight:600;border-radius:12px;background:var(--paper)}
 .tabs button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
@@ -291,12 +293,14 @@ window.Ponte={blob};
 // ---- accesso Google ----
 const tok=()=>{const t=jp(get('tok'),null);return t&&t.exp>Date.now()+60000?t.t:null};
 const formOpen=()=>!!document.querySelector('dialog[open]')||APP.formOpen();
-function login(silent){const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem(K+'_hash',location.hash)}catch(e){}
+function login(silent){const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('torna',null);put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem(K+'_hash',location.hash)}catch(e){}
  const q=new URLSearchParams({client_id:id,redirect_uri:redir(),response_type:'token',scope:G_SCOPE,state:st,include_granted_scopes:'true'});if(silent)q.set('prompt','none');const m=get('mail');if(m)q.set('login_hint',m);location.assign(G_AUTH+'?'+q)}
 (()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.has('state'))return;const ok=h.get('state')===get('state');put('state',null);let hs='';try{hs=sessionStorage.getItem(K+'_hash')||''}catch(e){}history.replaceState(null,'',location.pathname+location.search+hs);
  if(!ok){gErr='Accesso non valido: riprova';return}
  if(h.get('access_token')){if(!(h.get('scope')||G_SCOPE).split(' ').includes(G_SCOPE)){gErr="Autorizza l'accesso ai file dell'app";return}put('tok',JSON.stringify({t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000}));put('linked','1');put('need',null)}
  else{put('need','1');gErr=h.get('error')==='access_denied'?'Accesso annullato':'Accesso Google scaduto'}})();
+// se l'accesso era partito da Spese, si torna la'
+if(!get('state')&&get('torna')==='spese.html'&&Date.now()-(+get('try')||0)<600000){put('torna',null);location.replace('spese.html')}
 class Auth extends Error{}
 async function api(path,o={}){const t=tok();if(!t)throw new Auth('Accesso Google scaduto');const r=await fetch(G_API+path,{...o,cache:'no-store',headers:{...(o.headers||{}),Authorization:'Bearer '+t}});
  if(r.status===401){put('tok',null);throw new Auth('Accesso Google scaduto')}if(!r.ok){const e=new Error('Drive '+r.status);e.code=r.status;e.body=(await r.text().catch(()=>'')).slice(0,500);throw e}return r}
@@ -378,7 +382,7 @@ navigator.storage?.persist?.().catch(()=>{});
 <div class="r"><button type="button" id="gout">Scollega questo dispositivo</button><button type="button" class="p" id="gclose">Chiudi</button></div></dialog>
 <dialog id="gfile" class="gd"><h2>File pronto</h2><p id="gfileN"></p><div class="r"><button type="button" id="gfileX">Annulla</button><button type="button" class="p" id="gfileS">Apri o salva</button></div></dialog>
 <div class="wrap">
-<header><h1>Calendario</h1></header>
+<header class="testa"><h1>Calendario</h1><a class="aspese" href="spese.html">💶 Spese</a></header>
 <div class="tabs" id="tabs">
   <button type="button" data-tab="cal" class="on">📅 Calendario</button>
   <button type="button" data-tab="reg">🎁 Regali</button>

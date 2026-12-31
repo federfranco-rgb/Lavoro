@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spese</title>
-<meta name="app-versione" content="2026-12-31a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Spese"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2026-12-31b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Spese"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -172,8 +172,9 @@ navigator.storage?.persist?.().catch(()=>{});
 <dialog id="gfile" class="gd"><h2>File pronto</h2><p id="gfileN"></p><div class="r"><button type="button" id="gfileX">Annulla</button><button type="button" class="p" id="gfileS">Apri o salva</button></div></dialog>
 <div id="nuovaver" hidden><span>È disponibile una versione aggiornata</span><button type="button" id="aggiorna">Aggiorna</button></div>
 <style>
-#sync{display:none}.tabs{margin-top:10px}.bk{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;text-decoration:none;font-size:21px;flex:none}@media(max-width:350px){.bar h1{font-size:0}.bar{gap:5px}.add,.home{padding:8px 10px!important}}
-#nuovaver{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#3f7a32;color:#fff;padding:10px 12px 10px 16px;border-radius:14px}#nuovaver[hidden]{display:none}#nuovaver button{height:40px;padding:0 14px;border-radius:10px;background:#fff;color:#1f1d1a;border:0;font-weight:700}
+#sync{display:none}.tabs{margin-top:10px}.bk{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;text-decoration:none;font-size:21px;flex:none}main{padding-bottom:110px!important}.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+#home{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:7;height:50px;padding:0 20px;border-radius:999px;border:0;background:light-dark(#1f1d1a,#e8f3f3);color:light-dark(#fff,#0b1a1c);font-size:17px;font-weight:600;box-shadow:0 6px 18px #0004}
+#nuovaver{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#3f7a32;color:#fff;padding:10px 12px 10px 16px;border-radius:14px}#nuovaver[hidden]{display:none}#nuovaver button{height:40px;padding:0 14px;border-radius:10px;background:#fff;color:#1f1d1a;border:0;font-weight:700}
 </style>
 <style>
 .top{background:var(--pet);color:#fff;padding:10px 0;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0003}html{scroll-padding-top:140px}
@@ -187,7 +188,7 @@ navigator.storage?.persist?.().catch(()=>{});
 .tab.on{background:#fff;color:#0a6069;font-weight:800}.add.on{outline:3px solid #fff;outline-offset:-6px}
 </style>
 <header class="top"><div class="wrap">
-  <div class="bar"><a class="bk" href="calendario.html" aria-label="Torna al Calendario">📅</a><h1>Spese</h1><button class="add" data-go="form" aria-label="Inserisci spesa">+ Inserisci</button><button class="home" id="btnHome" data-go="home">Home</button></div>
+  <div class="bar"><a class="bk" href="calendario.html" aria-label="Torna al Calendario">📅</a><h1>Spese</h1><button class="add" data-go="form" aria-label="Inserisci spesa">+ Inserisci</button></div>
   <p id="sync" role="status">Caricamento dati…</p>
   <nav class="tabs" aria-label="Sezioni"><button class="tab" data-go="scad">Scadenze</button><button class="tab" data-go="cerca">Cerca</button><button class="tab" data-go="rep">Report</button><button class="tab" data-go="gest">Gestione</button></nav>
 </div></header>
@@ -262,6 +263,7 @@ button.hb{display:block;width:100%;border:0;background:none;padding:4px 0;text-a
 <div class="till" id="till" hidden><div class="wrap"><div class="rec" id="rec"></div></div></div>
 <main class="wrap" id="view"></main>
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div id="dlgIn"></div></div>
+<button type="button" id="home" data-go="home" aria-label="Home: inizio della pagina Spese">🏠 Home</button>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -399,12 +401,14 @@ function form(){
  V.querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>{grab();if(F.c!==b.dataset.fc){F.c=b.dataset.fc;F.v='';F.xt=F.st=0}const y=scrollY;form();scrollTo(0,y)});
  {const n=$('f_n'),gr=()=>{const y=scrollY;n.style.height='auto';n.style.height=n.scrollHeight+4+'px';if(scrollY!==y)scrollTo(0,y)};gr();n.addEventListener('input',gr);n.addEventListener('focus',()=>setTimeout(()=>n.scrollIntoView({block:'center'}),350))}
  if($('f_z')){zdraw();$('f_file').onchange=e=>{const L=[...e.target.files];e.target.value='';zadd(L)}}
+ if(F.s0==null){grab();F.s0=sig()}
  $('frm').onsubmit=e=>{e.preventDefault();saveForm()};
  const back=()=>{const to=isS()?'scad':F.from||'home',y=F.y||0;zdrop();F=null;go(to);scrollTo(0,y)};
  $('fno').onclick=back;
- if($('fdup'))$('fdup').onclick=()=>{grab();F.id='';F.from='';F.y=0;zdrop();F.z=[];F.zn=[];F.zr=[];F.d=today();F.old=null;F.xt=F.st=0;form();scrollTo(0,0);toast('Copia pronta: controlla e salva')};
+ if($('fdup'))$('fdup').onclick=()=>{grab();F.id='';F.from='';F.y=0;F.s0='';zdrop();F.z=[];F.zn=[];F.zr=[];F.d=today();F.old=null;F.xt=F.st=0;form();scrollTo(0,0);toast('Copia pronta: controlla e salva')};
  if($('fdel'))$('fdel').onclick=async e=>{const b=e.target;if(!b.dataset.y){b.dataset.y=1;b.textContent='Confermi? Elimina';return}
   b.disabled=true;const ok=isS()?await delS(S[F.id]||{id:F.id}):await delE(F.old);if(ok){if(!isS())zdel((F.old.z||[]).map(z=>z.i));toast('Eliminata');back()}else b.disabled=false}}
+const sig=()=>JSON.stringify(['t','a','d','c','v','w','f','p','n','l','km','r','x','s'].map(k=>F[k]||'').concat((F.z||[]).map(z=>z.i)));
 function grab(){if(!F||!$('frm'))return;const g=(k,i)=>{const e=$(i);if(e)F[k]=e.value==='__n'&&e.tagName==='SELECT'?$(i+'_n').value.trim():e.value.trim()};
  g('t','f_t');g('a','f_a');g('d','f_d');g('v','f_v');g('p','f_p');g('w','f_w');g('f','f_f');g('n','f_n');g('l','f_l');g('km','f_km');g('r','f_r');g('x','f_x');g('s','f_s')}
 async function saveForm(){
@@ -639,7 +643,7 @@ const pages={home,form,scad,cerca,rep,gest};
 function draw(v){cur=v;$('till').hidden=v!=='home';document.querySelectorAll('[data-go]').forEach(b=>{const on=b.dataset.go===v&&!(v==='form'&&F&&F.k==='s')||(b.dataset.go==='scad'&&v==='form'&&F&&F.k==='s');b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});pages[v]()}
 function go(v){draw(v);scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-mon],[data-cat],[data-e],[data-s],[data-paid]');if(!b)return;const d=b.dataset;
- if(d.go){if(cur==='form'&&F)zdrop();if(d.go==='form'){F=null;F=blank();if(go.p)F.p=go.p}if(d.go==='gest')G=null;if(d.go==='home'){mon=today().slice(0,7);R=R0()}go(d.go)}
+ if(d.go){if(cur==='form'&&F){grab();if(sig()!==F.s0&&!confirm('Questa scheda non è ancora salvata. Vuoi uscire senza salvare?'))return;zdrop()}if(d.go==='form'){F=null;F=blank();if(go.p)F.p=go.p}if(d.go==='gest')G=null;if(d.go==='home'){mon=today().slice(0,7);R=R0()}go(d.go)}
  else if(d.mon){mon=mshift(mon,+d.mon);home()}
  else if(d.cat){q={t:'',c:d.cat,y:mon.slice(0,4),f:'',o:'',n:60};go('cerca')}
  else if(d.e)edE(d.e);else if(d.s)edS(d.s);else if(d.paid)paid(d.paid)});

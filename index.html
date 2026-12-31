@@ -19,6 +19,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .top{background:var(--field);color:#f4efdc;padding:18px max(4vw,14px) 0}
+.top{position:sticky;top:0;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .top .row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1240px;margin:auto}
 .top h1{font-size:clamp(36px,7vw,52px);letter-spacing:.02em}
 .top .sub{color:#cfd6bd;font-size:15px}
@@ -116,6 +117,10 @@ tr.ptot td{border-top:2px solid var(--line);font-weight:700;background:var(--whe
 .edl{border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer;min-height:40px}
 .pen{color:var(--acc2);font-weight:700;font-size:13px;white-space:nowrap}
 tr.edr{cursor:pointer}tr.edr:hover{background:var(--wheat)}
+#rtab tbody tr:nth-child(odd){background:#fffdf6}
+#rtab tbody tr:nth-child(even){background:#e9efd9}
+#rtab tbody tr:hover{background:var(--wheat)}
+#rtab .stack tr{padding-inline:10px;border-radius:8px;border-bottom:0;margin-bottom:3px}
 .otab{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--wheat);padding:5px;border-radius:12px}
 .otab button{border:0;border-radius:9px;min-height:56px;background:transparent;font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink)}
 .otab button b{font-family:"Barlow Condensed";font-size:22px}

@@ -16,13 +16,13 @@
    COLOUR and TYPE: vino #5a1630, oro #d6a23a; ognuna tiene i suoi caratteri
    LAYOUT: barra fissa in basso con due tasti grandi */
 html,body{margin:0;background:#fff;color-scheme:light}
-body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 #appU,#appV{min-height:100vh}
 #appU[hidden],#appV[hidden]{display:none!important}
-#shell{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:1fr 1fr;background:#fff;border-top:1px solid #e4d8dd;box-shadow:0 -4px 16px rgba(60,10,25,.12);padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:8px;font-family:"Nunito Sans",system-ui,sans-serif}
-#shell button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:0;border-radius:14px;background:none;color:#5a1630;font:700 17px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
-#shell button.on{background:#5a1630;color:#fff}
-#shell svg{width:26px;height:26px}
+#shell{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:1fr 1fr;background:#fff;border-top:3px solid #d6a23a;box-shadow:0 -6px 20px rgba(60,10,25,.22);padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:10px;font-family:"Nunito Sans",system-ui,sans-serif}
+#shell button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:62px;border:2px solid #5a1630;border-radius:16px;background:#f6ecef;color:#5a1630;font:800 20px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+#shell button.on{background:#5a1630;color:#fff;border-color:#d6a23a;box-shadow:0 0 0 2px #d6a23a inset,0 3px 8px rgba(60,10,25,.3)}
+#shell svg{width:32px;height:32px}
 #shell button:focus-visible{outline:3px solid #d6a23a;outline-offset:2px}
 #appV .k.kdep .dva{display:flex;justify-content:space-between;align-items:center;background:#fff;color:#6e1530;opacity:1;border:0;border-left:6px solid #d6a23a;border-radius:8px;padding:6px 12px;margin:10px 0 2px;font-size:15px;font-weight:700;letter-spacing:.01em}
 #appV .k.kdep .dva b{font-size:17px;color:#6e1530}

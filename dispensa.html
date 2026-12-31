@@ -552,7 +552,7 @@ function det(id){
   <p class="mut" style="margin:10px 0">Spunta quello che hai già: il resto va nella lista della spesa.</p><button class="btn" id="ts">Aggiungi alla spesa</button>`:'<p class="mut">Nessun ingrediente scritto.</p>'}</section>
   <section><h3>Preparazione</h3>${P.length?`<ul class="ste">${P.map((t,i)=>`<li><label><input type="checkbox" data-s="${i}"${view.s[i]?' checked':''}><span>${esc(t)}</span></label></li>`).join('')}</ul>`:'<p class="mut">Nessun passaggio scritto.</p>'}</section></div>
   ${r.note?`<h3>Note</h3><p class="pre">${esc(r.note)}</p>`:''}${r.src?`<h3>Provenienza</h3><p class="pre">${/^https:\/\/\S+$/.test(r.src.trim())?`<a href="${esc(r.src.trim())}" style="color:var(--blt)">${esc(r.src)}</a>`:esc(r.src)}</p>`:''}
-  ${made.length?`<h3>In dispensa</h3><div class="btns">${made.map(i=>`<button class="btn o" data-di="${esc(i.id)}">${esc(i.name)}: ${i.qty>0?esc(nq(i.qty)+' '+i.unit):'finito'}</button>`).join('')}</div>`:''}<h3>Preparazioni fatte</h3>${L.length?`<ul class="log">${L.map(l=>`<li><span><b>${esc(fmt(l.d))}</b>${l.q?' · '+esc(l.q):''}${l.n?' · '+esc(l.n):''}${l.pr?`<br><span class="mut">${gap(l.pr)>0?'Pronto il ':'Pronto dal '}${esc(fmt(l.pr))}</span>`:''}${l.ex?`<br><span class="mut">Da consumare entro il ${esc(fmt(l.ex))}</span>`:''}</span><button class="btn o sq" data-lx="${l.i}" aria-label="Togli questa data">×</button></li>`).join('')}</ul>`:'<p class="mut" style="margin-bottom:10px">Quando la prepari, segnala qui: verrà calcolato quando è pronta e fino a quando si conserva.</p>'}<button class="btn o" id="ck">Ho fatto questa ricetta</button>
+  ${made.length?`<h3>In dispensa</h3><div class="btns">${made.map(i=>`<button class="btn o" data-di="${esc(i.id)}">${esc(i.name)}: ${i.qty>0?esc(nq(i.qty)+' '+i.unit):'finito'}</button>`).join('')}</div>`:''}<h3>Preparazioni fatte</h3>${L.length?`<ul class="log">${L.map(l=>`<li><span><b>${esc(fmt(l.d))}</b>${l.q?' · '+esc(l.q):''}${l.n?' · '+esc(l.n):''}${l.pr?`<br><span class="mut">${gap(l.pr)>0?'Pronto il ':'Pronto dal '}${esc(fmt(l.pr))}</span>`:''}${l.ex?`<br><span class="mut">Da consumare entro il ${esc(fmt(l.ex))}</span>`:''}</span>${DSP.solo?"":l.disp&&DL.some(i=>i.id===l.disp)?`<span class="mut" style="flex:none">in dispensa ✓</span>`:`<button class="btn o" style="flex:none;padding:6px 10px;font-size:14px" data-pl="${l.i}">Metti in dispensa</button>`}<button class="btn o sq" data-lx="${l.i}" aria-label="Togli questa data">×</button></li>`).join('')}</ul>`:'<p class="mut" style="margin-bottom:10px">Quando la prepari, segnala qui: verrà calcolato quando è pronta e fino a quando si conserva.</p>'}<div class="btns"><button class="btn" id="ck">Ho fatto questa ricetta</button>${DSP.solo?"":`<button class="btn o" id="pd">Metti in dispensa</button>`}</div>
   <div class="btns" style="padding:28px 0 40px"><button class="btn o" id="ed">Modifica</button><button class="btn o" id="cp">Copia ricetta</button><button class="btn o" id="sf1">Salva come file</button><button class="btn r" id="rm">Elimina</button></div></div>`;
   wkTxt();$('wk').onclick=()=>awake(true);$('cl').onclick=()=>go('home');
   const setP=(n,k)=>{if(n>0&&isFinite(n))view.p=n;det(id);k&&$(k)?.focus()};
@@ -564,7 +564,7 @@ function det(id){
   $('cp').onclick=()=>navigator.clipboard.writeText(txt(r,f,view.p)).then(()=>toast('Ricetta copiata: incollala dove vuoi'),()=>toast('Copia non riuscita'));
   $('sf1').onclick=async()=>{toast('Preparo il file…');dl('Ricetta '+(r.name.replace(/[^\p{L}\d ]+/gu,' ').replace(/ +/g,' ').trim()||'senza nome')+'.json',await copia([S['r_'+id]]))};
   $('rm').onclick=()=>ask('Eliminare “'+r.name+'”? Non si può recuperare.','Elimina',()=>{if(!put('r_'+id,null))return;if(r.photo&&assets)assets.delete(r.photo).catch(()=>{});if(ls.get(DK)?.id===id)ls.set(DK,null);toast('Ricetta eliminata');go('home')});
-  $('ck').onclick=()=>fatta(id);V.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>linkDlg(id,b.dataset.lk));V.querySelectorAll('[data-di]').forEach(b=>b.onclick=()=>DSP.open(b.dataset.di));
+  $('ck').onclick=()=>fatta(id);if($('pd'))$('pd').onclick=()=>passa(id);V.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>passa(id,+b.dataset.pl));V.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>linkDlg(id,b.dataset.lk));V.querySelectorAll('[data-di]').forEach(b=>b.onclick=()=>DSP.open(b.dataset.di));
   V.querySelectorAll('[data-lx]').forEach(b=>b.onclick=()=>ask('Togliere questa data?','Togli',()=>{const x=S['r_'+id];put('r_'+id,{...x,log:x.log.filter((_,i)=>i!==+b.dataset.lx)});det(id)}))}
 const txt=(r,f=1,p=base(r))=>[r.name.toUpperCase(),[r.cat,+r.resa||+r.por?'per '+outN(p)+' '+ums(r):'',+r.prep?'preparazione '+tm(r.prep):'',+r.cook?'cottura '+tm(r.cook):'',+r.rip?'riposo '+gg(+r.rip):'',+r.cons?'si conserva '+mm(r.cons):''].filter(Boolean).join(', '),'','Ingredienti',...lines(r.ing).map(t=>/:$/.test(t)?t:'- '+scale(t,f)),'','Preparazione',...lines(r.steps).map((t,i)=>i+1+'. '+t),r.note?'\nNote: '+r.note:'',r.src?'\nProvenienza: '+r.src:''].join('\n').trim();
 
@@ -812,28 +812,53 @@ function linkDlg(id,t){const r=S['r_'+id],L=DSP.items(),it=linked(r,t,L);
   <div class="btns"><button class="btn" id="ls">Salva</button>${it?'<button class="btn o" id="lo">Apri in Dispensa</button>':''}<button class="btn o" id="lx">Annulla</button></div>`);
   $('lx').onclick=shut;if($('lo'))$('lo').onclick=()=>{shut();DSP.open(it.id)};
   $('ls').onclick=()=>{if(put('r_'+id,{...S['r_'+id],disp:{...(S['r_'+id].disp||{}),[lk(t)]:$('lp').value}})){shut();det(id)}}}
+// ---- dalla ricetta alla dispensa, con i campi già compilati ----
+const leggiQ=s=>{const m=String(s||'').trim().match(/^([\d.,]+)\s*([^\d\s]\S*)?(?:.*?\bda\s+([\d.,]+)\s*(g|gr|kg)\b)?/i);return m?{q:toN(m[1])||'',u:(m[2]||'').toLowerCase(),pq:m[3]?toN(m[3]):'',pu:m[4]?m[4].toLowerCase().replace('gr','g'):''}:{q:'',u:'',pq:'',pu:''}};
+const catD=(r,C)=>{const g=gia(C,r.cat||'');if(g)return g;const c=nrm(r.cat);return (/liquor|grapp/.test(c)&&C.find(x=>/liquor/i.test(x)))||(/marmell|confett|gelatin|salse|passat|sott|scirop/.test(c)&&C.find(x=>/conserv/i.test(x)))||C.find(x=>x==='Altro')||C[0]};
+const mioProd=(id,L)=>{const k=lk(S['r_'+id].name);return L.find(i=>i.ric===id)||L.find(i=>lk(i.name)===k)};
+const scad=(r,d,cat)=>+r.cons?plus(+r.rip?plus(d,+r.rip):d,0,+r.cons):cat&&cat!=='Altro'&&DSP.mesi(cat)?plus(d,0,DSP.mesi(cat)):'';
+const unitaD=(r,u)=>{const U=DSP.units(),w=u&&(gia(U,u)||gia([ums(r)],u)||u);const v=w||ums(r);return v==='persone'?U:[...new Set([...U,v])]};
+function campiDisp(id,u){const r=S['r_'+id],L=DSP.items().sort((a,b)=>a.name.localeCompare(b.name,'it')),mine=mioProd(id,L),C=DSP.cats(),cat=catD(r,C),nuova=r.cat&&!gia(C,r.cat)?`<option value="${esc(r.cat)}">${esc(r.cat)} (nuova)</option>`:'';
+  return `<label class="lb">Prodotto<select id="mp"><option value="">Nuovo prodotto: ${esc(r.name)}</option>${L.map(i=>`<option value="${esc(i.id)}"${mine&&i.id===mine.id?' selected':''}>Nuova annata di ${esc(i.name)}</option>`).join('')}</select></label>
+  <div class="r2" id="mn2"><label class="lb">Categoria<select id="mc">${opts(C,cat)}${nuova}</select></label><label class="lb">Dove lo metti<select id="ml">${opts(DSP.places(),DSP.places()[0])}</select></label></div>
+  <label class="lb">Da consumare entro<input type="date" id="me2"></label><p class="mut" id="mh"></p>`}
+function legaDisp(id,ex0){const r=S['r_'+id],L=DSP.items();let mano=false;
+  const cat=()=>{const i=L.find(x=>x.id===$('mp').value);return i?i.cat:$('mc').value},sc=()=>{if(!mano)$('me2').value=ex0||scad(r,$('cd').value||today(),cat());$('mh').textContent=$('me2').value?+r.cons?'Calcolata dalla ricetta: puoi cambiarla.':ex0?'':'Proposta dalla categoria: puoi cambiarla o cancellarla.':'Nessuna scadenza: scrivila se serve.'};
+  const pr=()=>{const i=L.find(x=>x.id===$('mp').value);$('mn2').style.display=i?'none':'';if(i){if(![...$('mu').options].some(o=>o.value===i.unit))$('mu').add(new Option(i.unit,i.unit));$('mu').value=i.unit}sc()};
+  $('mp').onchange=pr;$('mc').onchange=sc;$('me2').onchange=()=>{mano=true};$('cd').addEventListener('change',sc);
+  $('mu').addEventListener('change',()=>{const i=L.find(x=>x.id===$('mp').value);if(i&&$('mu').value!==i.unit){$('mu').value=i.unit;toast(i.name+' in dispensa si conta in '+i.unit)}});return pr}
+async function fotoQ(ph){try{const u=await photoUrl(ph),i=await new Promise((ok,ko)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=ko;x.src=u}),m=Math.min(i.width,i.height),c=document.createElement('canvas');c.width=c.height=500;c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,500,500);return c.toDataURL('image/jpeg',.75)}catch(e){return ''}}
+async function versa(id,o){const r=S['r_'+id];return DSP.add({...o,id:$('mp').value,name:r.name,cat:$('mc').value,place:$('ml').value,unit:$('mu').value,ex:$('me2').value,ric:id,icon:r.icon||'',tile:r.tile||'',photo:r.photo&&!$('mp').value?await fotoQ(r.photo):''})}
+const campoQ=(r,q,u)=>{const U=DSP.solo?[...new Set([...units(),ums(r)])]:unitaD(r,u);return `<div class="r2"><label class="lb">Quanti ne hai fatti<input id="mq2" type="number" inputmode="decimal" min="0" step="any" value="${q}"></label><label class="lb">Unità<select id="mu">${opts(U,(u&&gia(U,u))||(U.includes(ums(r))&&(DSP.solo||ums(r)!=='persone')?ums(r):gia(U,'pezzi')||U[0]))}</select></label></div>`};
+const qBase=r=>(+r.resa||+r.por)&&(DSP.solo||ums(r)!=='persone')?Math.round((view.id===r.id?view.p:base(r))*100)/100:'';
+
+// una preparazione già segnata (n = posizione nell'elenco) oppure nuova
+function passa(id,n){
+  const r=S['r_'+id];if(!r)return;const l=n!=null?r.log[n]:null,p=leggiQ(l?.q);
+  dlg(`<h3>Metti in dispensa: ${esc(r.name)}</h3><p class="mut">È già tutto compilato dalla ricetta: controlla e conferma.</p><label class="lb">Preparato il<input type="date" id="cd" value="${esc(l?.d||today())}"></label>${campoQ(r,l?p.q:qBase(r),p.u)}${campiDisp(id)}
+  <p id="me" role="alert" style="color:var(--pomt);font-weight:600;margin:0"></p><div class="btns"><button class="btn" id="co">Metti in dispensa</button><button class="btn o" id="cx">Annulla</button></div>`);
+  legaDisp(id,l?.ex)();$('cx').onclick=shut;
+  $('co').onclick=async()=>{const q=+$('mq2').value||0,d=$('cd').value||today();if(!(q>0))return $('me').textContent='Scrivi quanti ne hai fatti.';if(!DSP.ready())return $('me').textContent='La dispensa si sta ancora caricando: riprova tra un momento.';
+    $('co').disabled=true;const ex=$('me2').value,un=$('mu').value,it=await versa(id,{d,q,lot:l?.n||'',pq:p.pq,pu:p.pu}),x=S['r_'+id],log=[...(x.log||[])];
+    if(l){const j=log.findIndex(z=>JSON.stringify(z)===JSON.stringify(l));if(j>=0)log[j]={...log[j],disp:it}}else log.push({d,n:'',q:nq(q)+' '+un,pr:+x.rip?plus(d,+x.rip):'',ex,disp:it});
+    put('r_'+id,{...x,log});shut();det(id);toast('Messo in dispensa: '+nq(q)+' '+un)}}
+
 function fatta(id){
   const r=S['r_'+id],L=DSP.items(),f=view.id===id?view.p/base(r):1,use=new Map();
   for(const t of ING(r)){const it=linked(r,t,L);if(!it||!(it.qty>0))continue;const s=serve(scale(t,f),it),o=use.get(it.id);if(o){if(s!=='')o.s=Math.min(it.qty,Math.round(((+o.s||0)+s)*100)/100)}else use.set(it.id,{it,s})}
-  const key=lk(r.name),mine=L.find(i=>i.ric===id)||L.find(i=>lk(i.name)===key),U=DSP.units(),C=DSP.cats(),um=ums(r),un=U.includes(um)?um:U[0];
-  const cat=C.includes(r.cat)?r.cat:/liquor/i.test(r.cat)&&C.includes('Liquori')?'Liquori':/torte|dolci/i.test(r.cat)&&C.includes('Altro')?'Altro':C.includes('Conserve')?'Conserve':C[0];
-  dlg(`<h3>Ho fatto: ${esc(r.name)}</h3><label class="lb">Data<input type="date" id="cd" value="${today()}"></label><label class="lb">Commento<input id="cn" placeholder="Es. meno zucchero, frutta del nostro orto"></label>
+  dlg(`<h3>Ho fatto: ${esc(r.name)}</h3><label class="lb">Data<input type="date" id="cd" value="${today()}"></label>${campoQ(r,qBase(r))}<label class="lb">Commento<input id="cn" placeholder="Es. meno zucchero, frutta del nostro orto"></label>
   ${use.size?`<b>Togli dalla dispensa</b><p class="mut">Controlla le quantità. Lascia vuoto quello che non hai usato.</p>${[...use.values()].map(({it,s})=>`<div class="row"><label for="u_${esc(it.id)}" style="flex:1">${esc(it.name)}<br><span class="mut">ne hai ${esc(nq(it.qty)+' '+it.unit)}</span></label><input id="u_${esc(it.id)}" data-u="${esc(it.id)}" type="number" inputmode="decimal" min="0" max="${it.qty}" step="any" value="${s}" style="width:96px"></div>`).join('')}`:''}
-  <label class="row" style="min-height:44px;font-weight:700"><input type="checkbox" id="mt">Metti in dispensa quello che ho fatto</label>
-  <div id="mb" hidden style="display:grid;gap:12px"><label class="lb">Prodotto<select id="mp"><option value="">Nuovo prodotto: ${esc(r.name)}</option>${L.sort((a,b)=>a.name.localeCompare(b.name,'it')).map(i=>`<option value="${esc(i.id)}"${mine&&i.id===mine.id?' selected':''}>Nuova annata di ${esc(i.name)}</option>`).join('')}</select></label>
-  <div class="r2"><label class="lb">Quanti<input id="mq2" type="number" inputmode="decimal" min="0" step="any" value="${U.includes(um)&&(+r.resa||+r.por)?Math.round(view.p*100)/100:''}"></label><label class="lb">Unità<select id="mu">${opts(U,un)}</select></label></div>
-  <div class="r2" id="mn2"><label class="lb">Categoria<select id="mc">${opts(C,cat)}</select></label><label class="lb">Luogo<select id="ml">${opts(DSP.places(),DSP.places()[0])}</select></label></div></div>
+  ${DSP.solo?'':`<label class="row" style="min-height:44px;font-weight:700"><input type="checkbox" id="mt"${ums(r)!=='persone'?' checked':''}>Metti in dispensa quello che ho fatto</label><div id="mb" style="display:grid;gap:12px">${campiDisp(id)}</div>`}
   <p id="me" role="alert" style="color:var(--pomt);font-weight:600;margin:0"></p><div class="btns"><button class="btn" id="co">Registra</button><button class="btn o" id="cx">Annulla</button></div>`);
-  const mb=$('mb'),sy=()=>{mb.style.display=$('mt').checked?'grid':'none';const i=L.find(x=>x.id===$('mp').value);$('mn2').style.display=i?'none':'';$('mu').disabled=!!i;if(i){if(![...$('mu').options].some(o=>o.value===i.unit))$('mu').add(new Option(i.unit,i.unit));$('mu').value=i.unit}};
-  $('mt').onchange=sy;$('mp').onchange=sy;sy();$('cx').onclick=shut;
-  $('co').onclick=()=>{const x=S['r_'+id],d=$('cd').value||today(),err=t=>{$('me').textContent=t},T=[];
+  if(!DSP.solo){const pr=legaDisp(id),sy=()=>{$('mb').style.display=$('mt').checked?'grid':'none';if($('mt').checked)pr()};$('mt').onchange=sy;sy()}
+  $('cx').onclick=shut;
+  $('co').onclick=async()=>{const d=$('cd').value||today(),err=t=>{$('me').textContent=t},T=[];
     for(const e of $('dlgIn').querySelectorAll('[data-u]')){const q=+e.value||0;if(q>0){const i=L.find(z=>z.id===e.dataset.u);if(q>i.qty)return err('Di '+i.name+' hai solo '+nq(i.qty)+' '+i.unit+'.');T.push({id:i.id,q})}}
-    const add=$('mt').checked,mq=+$('mq2').value||0;if(add&&!(mq>0))return err('Scrivi quanti ne metti in dispensa.');
+    const add=!DSP.solo&&$('mt').checked,q=+$('mq2').value||0;if(add&&!(q>0))return err('Scrivi quanti ne hai fatti.');
     if(!DSP.ready())return err('La dispensa si sta ancora caricando: riprova tra un momento.');
-    const pr=+x.rip?plus(d,+x.rip):'',ex=+x.cons?plus(pr||d,0,+x.cons):'',cm=$('cn').value.trim(),unit=$('mu').value;
-    if(!put('r_'+id,{...x,log:[...(x.log||[]),{d,n:cm,q:add?nq(mq)+' '+unit:'',pr,ex}]}))return;
-    if(T.length)DSP.take(T,d,'Ricetta: '+x.name);
-    if(add)DSP.add({id:$('mp').value,name:x.name,cat:$('mc').value,place:$('ml').value,unit,d,ex,q:mq,lot:cm,ric:id,icon:x.icon||''});
+    $('co').disabled=true;const cm=$('cn').value.trim(),un=$('mu').value,ex=add?$('me2').value:scad(r,d,'');
+    if(T.length)DSP.take(T,d,'Ricetta: '+r.name);const it=add?await versa(id,{d,q,lot:cm}):'',x=S['r_'+id];
+    put('r_'+id,{...x,log:[...(x.log||[]),{d,n:cm,q:q>0?nq(q)+' '+un:'',pr:+x.rip?plus(d,+x.rip):'',ex,...(it?{disp:it}:{})}]});
     shut();det(id);toast(T.length||add?'Registrato, dispensa aggiornata':'Preparazione registrata')}}
 
 const OK='ricettario_aperta',keep=()=>ls.set(OK,view);
@@ -858,7 +883,7 @@ V.addEventListener('click',e=>{const o=e.target.closest('[data-open]'),m=e.targe
   else if(f){const r=S['r_'+f.dataset.fav];if(r&&put('r_'+r.id,{...r,fav:!r.fav}))cur==='cerca'?cerca():VW[cur](curId)}});
 const redraw=()=>{if(cur==='form')return;if($('dlg').classList.contains('on')||(V.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.type!=='checkbox'))return;const y=scrollY;VW[cur](curId);scrollTo(0,y)};
 
-window.Ric={aperta:()=>cur==='det',open(id){if(S['r_'+id])go('det',id)},refresh(){redraw()},rows:()=>recs().map(r=>({'Ricetta':r.name,'Categoria':r.cat||'','Resa':base(r)&&(+r.resa||+r.por)?nq(base(r))+' '+ums(r):'','Ingredienti':r.ing||'','Preparazione':r.steps||'','Riposo (giorni)':+r.rip||'','Si conserva (mesi)':+r.cons||'','Volte fatta':(r.log||[]).length,'Note':r.note||'','Provenienza':r.src||''})),
+window.Ric={aperta:()=>cur==='det',lista:()=>recs().map(r=>({id:r.id,name:r.name})),passa(id){if(S['r_'+id]){go('det',id);passa(id)}},open(id){if(S['r_'+id])go('det',id)},refresh(){redraw()},rows:()=>recs().map(r=>({'Ricetta':r.name,'Categoria':r.cat||'','Resa':base(r)&&(+r.resa||+r.por)?nq(base(r))+' '+ums(r):'','Ingredienti':r.ing||'','Preparazione':r.steps||'','Riposo (giorni)':+r.rip||'','Si conserva (mesi)':+r.cons||'','Volte fatta':(r.log||[]).length,'Note':r.note||'','Provenienza':r.src||''})),
   per(it){const L=DSP.items(),R=recs();return {usa:R.filter(r=>ING(r).some(t=>linked(r,t,L)?.id===it)).map(r=>({id:r.id,name:r.name})),fa:R.filter(r=>L.find(i=>i.id===it)?.ric===r.id).map(r=>({id:r.id,name:r.name}))}}};
 window.claude?.hot?.snapshot(()=>({cur,curId,hcat,flt,draft,view}));
 let first=null;
@@ -1021,12 +1046,13 @@ const GU=()=>D.units.concat(['g','bustine','piantine'].filter(x=>!D.units.includ
 function lotFields(l,lid,unit,showName){const acq=l.orig==='acq',u=esc(unit||'');
  return `<label>Origine<select id="Lo"><option value="casa"${acq?'':' selected'}>Nostra produzione (orto, fatto in casa)</option><option value="acq"${acq?' selected':''}>Acquistato</option></select></label>
  <label id="LsL">Provenienza<input id="Ls" value="${esc(l.src||'')}" placeholder="Negozio, fornitore, mercato…"></label>
+ <div class="box" id="LsQ" style="display:grid;gap:10px;margin:0;padding:12px" role="group" aria-labelledby="LsT"><h3 id="LsT" style="margin:0;font-size:16px">C'è stata la semina?</h3><div class="row2"><button type="button" class="btn o" data-sem="si">Sì, seminato</button><button type="button" class="btn o" data-sem="no">No</button></div><p class="note" id="LsN" style="margin:0"></p></div>
  <div class="box" id="LwB" style="display:grid;gap:10px;margin:0;padding:12px"><h3 style="margin:0;font-size:16px">Semina</h3>
  <label>Data di semina<input id="Lw" type="date" value="${esc(l.sow||'')}"></label>
  <div class="row2"><label>Quantità seminata<input id="Lwq" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Es. 0,5" value="${esc(l.sq??'')}"></label><label>Unità<select id="Lwu">${opts(GU(),l.su||'kg')}</select></label></div>
  <label>Costo della semina (€)<input id="Lwc" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Semi, piantine…" value="${esc(l.sc??'')}"></label>
  <p class="note" style="margin:0">Puoi salvare anche solo la semina e completare la raccolta più avanti.</p></div>
- <div class="box" style="display:grid;gap:10px;margin:0;padding:12px"><h3 style="margin:0;font-size:16px" id="LpH">Raccolta</h3>
+ <div class="box" id="LpB" style="display:grid;gap:10px;margin:0;padding:12px"><h3 style="margin:0;font-size:16px" id="LpH">Raccolta</h3>
  <div class="row2"><label><span id="Lpl">Data della raccolta</span><input id="Lp" type="date" value="${esc(l.prep||'')}"></label><label>Da consumare entro<input id="Le" type="date" value="${esc(l.exp||'')}"></label></div>
  <div class="ord" style="border:0;padding:0"><p class="note" id="Lmh" style="margin:0;flex:1 1 180px"></p><button class="btn o s" id="Lr" type="button">Ricalcola scadenza</button></div>
  <div class="row2" id="LpqR"><label>Quantità per confezione<input id="Lpq" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Es. 400" value="${esc(l.pq??'')}"></label><label>Unità<select id="Lpu">${opts(GU(),l.pu||'g')}</select></label></div>
@@ -1040,29 +1066,31 @@ function lotFields(l,lid,unit,showName){const acq=l.orig==='acq',u=esc(unit||'')
  <p class="note" id="Lcu" style="margin:0;font-weight:600;color:var(--ink)"></p>`}
 function fq(v,u){v=+v;if(u==='g'&&v>=1000)return (v/1000).toLocaleString('it-IT',{maximumFractionDigits:2})+' kg';return v.toLocaleString('it-IT',{maximumFractionDigits:2})+' '+u}
 function bindLot(l,lid,getCat,getUnit){
- const g=x=>document.getElementById(x);let acq=l.orig==='acq',m=0;
+ const g=x=>document.getElementById(x);let acq=l.orig==='acq',m=0,sem=l.sem||(l.sow||+l.sq||+l.sc?'si':'');const avuto=!!(l.sow||+l.sq||+l.sc);
  const pp=()=>{if(m&&g('Lp').value)g('Le').value=addM(g('Lp').value,m)};
  const tot=()=>{const n=+g('Lm').value,q=+g('Lpq').value;g('Ltot').textContent=!acq&&n>0&&q>0?`Totale: ${n.toLocaleString('it-IT')} ${getUnit()} × ${fq(q,g('Lpu').value)} = ${fq(n*q,g('Lpu').value)}`:''};
- const rd=()=>{g('Lcu').textContent=costTxt({unit:getUnit()},{orig:acq?'acq':'casa',sc:acq||g('Lwc').value===''?'':+g('Lwc').value,cost:g('Lc').value===''?'':+g('Lc').value,bq:+g('Lb').value,bu:g('Lu').value,made:+g('Lm').value});tot()};
+ const rd=()=>{g('Lcu').textContent=costTxt({unit:getUnit()},{orig:acq?'acq':'casa',sc:acq||sem==='no'||g('Lwc').value===''?'':+g('Lwc').value,cost:g('Lc').value===''?'':+g('Lc').value,bq:+g('Lb').value,bu:g('Lu').value,made:+g('Lm').value});tot()};
  const oc=()=>{acq=g('Lo').value==='acq';const c=getCat();m=catOf(c).m||(acq?12:0);
-  g('LsL').style.display=acq?'':'none';g('LwB').style.display=acq?'none':'';g('LpqR').style.display=acq?'none':'';
-  g('Lpl').textContent=acq?'Acquistato il':'Data della raccolta / preparazione';g('LpH').textContent=acq?'Acquisto':'Raccolta';g('Lml').textContent=acq?'Quantità':'Numero di confezioni';
+  g('LsL').style.display=acq?'':'none';const chiedi=!acq&&!sem&&!lid;g('LsQ').style.display=acq?'none':'grid';g('LwB').style.display=acq||sem==='no'||chiedi?'none':'grid';g('LpB').style.display=chiedi?'none':'grid';g('LcB').style.display=g('LnB').style.display=chiedi?'none':'';
+  document.querySelectorAll('#LsQ [data-sem]').forEach(b=>{const on=b.dataset.sem===sem;b.classList.toggle('o',!on);b.setAttribute('aria-pressed',on)});g('LsN').textContent=chiedi?'Rispondi per continuare.':sem==='no'?avuto?'Salvando, i dati della semina di questa annata vengono tolti.':'Niente semina e raccolta: bastano data e quantità.':'';g('LpqR').style.display=acq?'none':'';
+  g('Lpl').textContent=acq?'Acquistato il':sem==='no'?'Preparato il':'Data della raccolta / preparazione';g('LpH').textContent=acq?'Acquisto':sem==='no'?'Preparazione':'Raccolta';g('Lml').textContent=acq?'Quantità':'Numero di confezioni';
   g('Lch').textContent=acq?'Costi':'Altri costi (facoltativo)';g('LcB').open=acq||(+g('Lc').value>0);g('LnB').open=acq||!!g('Ln').value;
   g('Lmh').textContent=`Categoria ${c}: `+(m?`scadenza proposta ${m} mesi dalla data.`:'nessuna scadenza proposta.');g('Lr').style.display=m?'':'none';
   document.querySelectorAll('.Lun').forEach(e=>e.textContent=getUnit());rd()};
  g('Lo').onchange=()=>{oc();if(!lid){if(acq&&!g('Lp').value)g('Lp').value=today();pp()}};
+ document.querySelectorAll('#LsQ [data-sem]').forEach(b=>b.onclick=()=>{sem=b.dataset.sem;if(sem==='no'&&!g('Lp').value){g('Lp').value=today();oc();pp()}else oc()});
  g('Lp').onchange=pp;g('Lr').onclick=()=>{pp();toast('Scadenza ricalcolata')};
  g('Lm').oninput=rd;g('Lpq').oninput=tot;g('Lpu').onchange=tot;g('Lwc').oninput=rd;
  linkCost(g('Lb'),g('Lu'),g('Lc'),g('Lux'),rd);oc();if(!lid)pp();
- return {refresh:oc,get:()=>{const made=+g('Lm').value||0,prep=g('Lp').value;
-  return {orig:acq?'acq':'casa',src:acq?g('Ls').value.trim():'',sow:acq?'':g('Lw').value,sq:acq?'':(+g('Lwq').value||''),su:acq?'':g('Lwu').value,sc:acq?'':(g('Lwc').value!==''?+g('Lwc').value:''),
+ return {refresh:oc,ok:()=>{if(acq||sem||lid)return true;toast("Rispondi: c'è stata la semina?");g('LsQ').scrollIntoView({block:'center'});return false},get:()=>{const made=+g('Lm').value||0,no=!acq&&sem==='no',prep=g('Lp').value||(no?today():''),W=!acq&&!no;
+  return {orig:acq?'acq':'casa',src:acq?g('Ls').value.trim():'',sem:acq?'':sem,sow:W?g('Lw').value:'',sq:W?(+g('Lwq').value||''):'',su:W?g('Lwu').value:'',sc:W&&g('Lwc').value!==''?+g('Lwc').value:'',
    prep,exp:prep?g('Le').value:'',pq:acq?'':(+g('Lpq').value||''),pu:acq?'':g('Lpu').value,made,qty:lid&&g('Lq')?(+g('Lq').value||0):made,lot:g('Ln').value.trim(),bq:+g('Lb').value||'',bu:g('Lu').value,cost:g('Lc').value!==''?+g('Lc').value:''}}}}
 
 function form(id){
  const it=D.items.find(i=>i.id===id)||{name:'',cat:D.cats[0]?.n||'',place:D.places[0]||'',unit:D.units[0]||'',note:'',photo:''};
  editId=id||null;photo=it.photo||'';
  const nl={orig:'casa',src:'',sow:'',prep:'',exp:'',made:'',qty:0,lot:'',bq:'',bu:'',cost:''};
- V.innerHTML=`<form class="frm" id="f"><div class="sec"><h2>${id?'Modifica prodotto':'Nuovo prodotto'}</h2></div>
+ V.innerHTML=`<form class="frm" id="f"><div class="sec"><h2>${id?'Modifica prodotto':'Nuovo prodotto'}</h2></div>${(()=>{let R=[];try{R=id?[]:RW()?.lista()||[]}catch(e){}return R.length?`<div class="box" style="display:grid;gap:10px;margin:0"><h3 style="margin:0">L'hai fatto con una ricetta?</h3><p class="note" style="margin:0">Sceglila: nome, quantità, scadenza e foto si compilano da soli.</p><select id="dr" aria-label="Ricetta"><option value="">Scegli la ricetta…</option>${R.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></div>`:''})()}
  <label>Nome<input name="name" required value="${esc(it.name)}" placeholder="Es. Piselli sgranati"></label>
  <div class="row2"><label>Categoria<select name="cat">${opts(D.cats.map(c=>c.n),it.cat)}</select></label>
  <label>Dove si trova<select name="place">${opts(D.places,it.place)}</select></label></div>
@@ -1072,13 +1100,13 @@ function form(id){
  <label>Foto<input type="file" accept="image/*" id="ph"></label><div id="pv">${photo?`<img src="${esc(photo)}" alt="" style="max-width:160px;border-radius:10px">`:''}</div>
  <details class="box" id="icD" style="margin:0;padding:12px"><summary style="font-weight:800;cursor:pointer">Oppure scegli un'icona</summary><div style="margin-top:10px" id="icB">${icoG(useI(it)?it.icon:'')}</div></details>
  <div class="btns"><button class="btn" type="submit">Salva</button>${id?'<button class="btn o" type="button" id="del">Elimina</button>':''}</div></form>`;
- const f=document.getElementById('f');let B=null;
+ const f=document.getElementById('f');let B=null;const dr=document.getElementById('dr');if(dr)dr.onchange=()=>{const v=dr.value;if(!v)return;go('home');sez('ricette',v);RW().passa(v)};
  if(!id){B=bindLot(nl,null,()=>f.cat.value,()=>f.unit.value);f.cat.addEventListener('change',()=>{B.refresh();if(document.getElementById('Lp').value)document.getElementById('Lr').click()});f.unit.addEventListener('change',B.refresh)}
  let icon=it.icon||'',tileM=it.tile||'';const icM=()=>document.querySelectorAll('#icB [data-ico]').forEach(b=>b.classList.toggle('on',tileM==='icon'&&b.dataset.ico===icon));document.querySelectorAll('#icB [data-ico]').forEach(b=>b.onclick=()=>{if(tileM==='icon'&&icon===b.dataset.ico){icon='';tileM=''}else{icon=b.dataset.ico;tileM='icon'}icM()});
  document.getElementById('ph').onchange=e=>{const fl=e.target.files[0];if(!fl)return;crop(fl,u=>{photo=u;tileM='';icM();document.getElementById('pv').innerHTML=`<img src="${photo}" alt="" style="max-width:160px;border-radius:10px">`})};
  f.onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(f));o.photo=photo;o.icon=icon;o.tile=tileM;
   if(editId){const t=D.items.find(i=>i.id===editId);['name','cat','place','unit','note','photo','icon','tile'].forEach(k=>t[k]=o[k]??'')}
-  else{const L=B.get();D.items.push({id:uid(),log:[],name:o.name,cat:o.cat,place:o.place,unit:o.unit,orig:L.orig,src:L.src,note:o.note,photo:o.photo,icon:o.icon,tile:o.tile,lots:[{id:'l'+uid(),...L}]});
+  else{if(!B.ok())return;const L=B.get();D.items.push({id:uid(),log:[],name:o.name,cat:o.cat,place:o.place,unit:o.unit,orig:L.orig,src:L.src,note:o.note,photo:o.photo,icon:o.icon,tile:o.tile,lots:[{id:'l'+uid(),...L}]});
    if(L.orig!=='acq'&&!L.prep){save();toast('Semina salvata: completa la raccolta più avanti');return go('home')}}
   save();toast('Salvato');go('home')};
  const d=document.getElementById('del');if(d)d.onclick=()=>ask('Eliminare questo prodotto e il suo storico?',()=>{D.items=D.items.filter(i=>i.id!==editId);save();go('home')})}
@@ -1106,7 +1134,7 @@ function det(id){
  <div class="box"><dl><dt>Note</dt><dd>${esc(it.note)||'—'}</dd></dl></div>${ricBox(it)}
  <div class="box"><div class="sec" style="margin:0 0 6px"><h3 style="margin:0">Annate / lotti</h3><button class="btn g s" id="nl">+ Nuova annata</button></div>
  <ul class="log">${it.lots.slice().sort((a,b)=>(b.prep||'').localeCompare(a.prep||'')).map(l=>{const s=l.qty>0&&l.exp?(days(l.exp)<0?'x':days(l.exp)<=30?'w':''):'';return `<li class="lt"><div><b style="font-size:18px">${esc(anno(l))}</b> · <b>${esc(+l.qty)} ${esc(it.unit)}</b>${l.orig!=='acq'&&!l.prep?' <span class="pill k">In coltivazione</span>':l.qty<=0?' <span class="pill x">Finita</span>':s==='x'?' <span class="pill x">Scaduta</span>':s==='w'?' <span class="pill w">In scadenza</span>':''}
-  <div class="note" style="margin:2px 0 0"><span class="pill ${l.orig==='acq'?'w':'k'}" style="margin:0 4px 0 0">${l.orig==='acq'?'Acquistato':'Nostra produzione'}</span>${l.orig==='acq'&&l.src?esc(l.src)+' · ':''}${l.orig!=='acq'&&(l.sow||+l.sq)?'Seminato '+(l.sow?fmt(l.sow):'')+(+l.sq?' ('+esc((+l.sq).toLocaleString('it-IT'))+' '+esc(l.su||'')+')':'')+' · ':''}${l.orig!=='acq'&&!l.prep?'Raccolta da registrare':(l.orig==='acq'?'Acquistato':'Raccolto')+' '+fmt(l.prep)+' · entro '+fmt(l.exp)}${l.orig!=='acq'&&+l.pq>0&&+l.made>0?' · confezioni da '+esc(fq(l.pq,l.pu||''))+', totale '+esc(fq(l.pq*l.made,l.pu||'')):''}${l.lot?' · '+esc(l.lot):''}${+l.made!==+l.qty?` · quantità ottenuta: ${esc(+l.made)} ${esc(it.unit)}`:''}${costTxt(it,l)?`<br>${esc(costTxt(it,l))}`:''}</div></div>
+  <div class="note" style="margin:2px 0 0"><span class="pill ${l.orig==='acq'?'w':'k'}" style="margin:0 4px 0 0">${l.orig==='acq'?'Acquistato':'Nostra produzione'}</span>${l.orig==='acq'&&l.src?esc(l.src)+' · ':''}${l.orig!=='acq'&&(l.sow||+l.sq)?'Seminato '+(l.sow?fmt(l.sow):'')+(+l.sq?' ('+esc((+l.sq).toLocaleString('it-IT'))+' '+esc(l.su||'')+')':'')+' · ':''}${l.orig!=='acq'&&!l.prep?'Raccolta da registrare':(l.orig==='acq'?'Acquistato':l.sem==='no'?'Preparato':'Raccolto')+' '+fmt(l.prep)+' · entro '+fmt(l.exp)}${l.orig!=='acq'&&+l.pq>0&&+l.made>0?' · confezioni da '+esc(fq(l.pq,l.pu||''))+', totale '+esc(fq(l.pq*l.made,l.pu||'')):''}${l.lot?' · '+esc(l.lot):''}${+l.made!==+l.qty?` · quantità ottenuta: ${esc(+l.made)} ${esc(it.unit)}`:''}${costTxt(it,l)?`<br>${esc(costTxt(it,l))}`:''}</div></div>
   <div class="btns"><button class="btn o s" data-le="${esc(l.id)}">Modifica</button><button class="btn o s mv" data-ld="${esc(l.id)}" aria-label="Elimina annata">✕</button></div></li>`}).join('')}</ul></div>
  <div class="box"><h3>Storico consumi e assaggi</h3>${it.log.length?`<ul class="log">${it.log.slice().reverse().map(l=>`<li><b>${fmt(l.d)}</b> · ${l.q>0?'−':'+'}${esc(Math.abs(l.q))} ${esc(it.unit)}${l.a?' (annata '+esc(l.a)+')':''}${l.occ?' · '+esc(l.occ):''}${l.note?`<br><span class="note">${esc(l.note)}</span>`:''}</li>`).join('')}</ul>`:'<p class="note">Ancora nessun movimento.</p>'}</div></div>`;
  document.getElementById('use').onclick=()=>mov(it,1);document.getElementById('add').onclick=()=>mov(it,-1);document.getElementById('ed').onclick=()=>go('form',id);
@@ -1120,7 +1148,7 @@ function lotDlg(it,lid){
  <div class="btns"><button class="btn" id="lok">Salva</button><button class="btn o" id="lx">Annulla</button></div></div>`);
  const B=bindLot(l,lid,()=>it.cat,()=>it.unit);
  document.getElementById('lx').onclick=close;
- document.getElementById('lok').onclick=()=>{const o=B.get();if(lid)Object.assign(it.lots.find(x=>x.id===lid),o);else it.lots.push({id:'l'+uid(),...o});
+ document.getElementById('lok').onclick=()=>{if(!B.ok())return;const o=B.get();if(lid)Object.assign(it.lots.find(x=>x.id===lid),o);else it.lots.push({id:'l'+uid(),...o});
   save();close();toast(o.orig!=='acq'&&!o.prep?'Semina salvata: completa la raccolta più avanti':'Annata salvata');det(it.id)}}
 
 function mov(it,sgn){
@@ -1184,8 +1212,10 @@ document.querySelectorAll('#sez button').forEach(b=>b.onclick=()=>sez(b.dataset.
 const cp=v=>JSON.parse(JSON.stringify(v));
 window.Disp={ready:()=>ready,items:()=>cp(D.items.map(({photo,log,...i})=>i)),units:()=>[...D.units],cats:()=>D.cats.map(c=>c.n),places:()=>[...D.places],open(id){sez('dispensa');go('det',id)},
  take(T,d,occ){for(const{id,q}of T){const it=D.items.find(i=>i.id===id);if(!it)continue;let r=q;for(const L of it.lots.filter(l=>l.qty>0).sort((a,b)=>(a.exp||a.prep||'9').localeCompare(b.exp||b.prep||'9'))){if(r<=0)break;const n=Math.min(r,+L.qty);L.qty=Math.max(0,Math.round((L.qty-n)*100)/100);r=Math.round((r-n)*100)/100;it.log.push({a:anno(L),d,q:n,occ,note:''})}}save()},
- add(o){let it=D.items.find(i=>i.id===o.id);if(!it){it={id:uid(),log:[],name:o.name,cat:o.cat,place:o.place,unit:o.unit,orig:'casa',src:'',note:'',photo:'',icon:o.icon||'',tile:o.icon?'icon':'',lots:[]};D.items.push(it)}
-  if(!it.ric)it.ric=o.ric;const m=catOf(it.cat).m;it.lots.push({id:'l'+uid(),orig:'casa',src:'',sow:'',sq:'',su:'',sc:'',prep:o.d,exp:o.ex||(m?addM(o.d,m):''),pq:'',pu:'',made:o.q,qty:o.q,lot:o.lot||'',bq:'',bu:it.unit,cost:''});save()}};
+ mesi:n=>+catOf(n).m||0,
+ add(o){if(o.unit&&!D.units.includes(o.unit))D.units.push(o.unit);let it=D.items.find(i=>i.id===o.id);if(!it){if(!D.cats.some(c=>c.n===o.cat))D.cats.push({n:o.cat,m:0,c:'#1f4fa3'});
+   it={id:uid(),log:[],name:o.name,cat:o.cat,place:o.place,unit:o.unit,orig:'casa',src:'',note:'',photo:o.photo||'',icon:ICOX[o.icon]?o.icon:'',tile:ICOX[o.icon]&&(o.tile==='icon'||!o.photo)?'icon':'',lots:[]};D.items.push(it)}
+  if(!it.ric)it.ric=o.ric;it.lots.push({id:'l'+uid(),orig:'casa',sem:'no',src:'',sow:'',sq:'',su:'',sc:'',prep:o.d,exp:o.ex||'',pq:o.pq||'',pu:o.pu||'',made:o.q,qty:o.q,lot:o.lot||'',bq:'',bu:it.unit,cost:''});save();return it.id}};
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(t.dataset.v));
 document.getElementById('btnHome').onclick=()=>go('home');
 V.addEventListener('click',e=>{const g=e.target.closest('[data-img]');if(g)return imgDlg(g.dataset.img);const rr=e.target.closest('[data-ric]');if(rr)return sez('ricette',rr.dataset.ric);const b=e.target.closest('[data-open]');if(b)go('det',b.dataset.open)});

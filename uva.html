@@ -852,7 +852,7 @@ function vP(){
   ${vAn(p)}
 
   <div class="sec"><h3>Totale aggiunte</h3></div>
-  ${Object.keys(sa).length?`<div class="card"><table>${Object.entries(sa).map(([k,v])=>{const[n,u]=k.split("|");return`<tr><td>${esc(n)}</td><td class="n"><b>${showQ(v,u)}</b></td></tr>`}).join("")}</table></div>`:`<p class="hint">Nessuna aggiunta registrata.</p>`}
+  ${Object.keys(sa).length?`<div class="card"><table>${Object.entries(sa).map(([k,v])=>{const[n,u]=k.split("|"),L=litri(p),ms=/metabisolf/i.test(n)&&u==="g"&&L>0;return`<tr><td>${esc(n)}${ms?`<div class="meta">per litro, su ${f1(L)} l di vino</div><div class="meta">circa ${Math.round(v*1000/L*0.57)} mg/l di SO₂ apportata</div>`:""}</td><td class="n"><b>${showQ(v,u)}</b>${ms?`<div style="color:var(--wine);font-weight:700">${f1(v*1000/L)} mg/l</div><div class="meta">${f1(v*100/L)} g/hl</div>`:""}</td></tr>`}).join("")}</table></div>`:`<p class="hint">Nessuna aggiunta registrata.</p>`}
   ${(()=>{const l=(p.analisi||[]).filter(x=>x.so2t).sort((a,b)=>(a.data||"").localeCompare(b.data||""));const x=l[l.length-1];
     return`<div class="card" style="border-left:5px solid var(--gold)"><table><tr><td>SO₂ totale<div class="meta">${x?"ultima analisi del "+dIt(x.data)+(x.lab?" · "+esc(x.lab):""):"nessuna analisi con SO₂ totale"}</div></td><td class="n"><b style="font-size:18px">${x?esc(x.so2t)+" mg/l":"–"}</b></td></tr>${x&&x.so2l?`<tr><td>SO₂ libera</td><td class="n">${esc(x.so2l)} mg/l</td></tr>`:""}</table></div>`})()}
   <div class="bar" style="justify-content:flex-start;margin-top:30px"><button class="btn del sm" data-a="delP">Elimina partita</button></div>`;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spese</title>
-<meta name="app-versione" content="2027-01-02a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Spese"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2027-01-02b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Spese"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -82,8 +82,13 @@ window.Ponte={blob,sync:()=>sched(400)};
 // ---- accesso Google ----
 const tok=()=>{const t=jp(get('tok'),null);return t&&t.exp>Date.now()+60000?t.t:null};
 const formOpen=()=>!!document.querySelector('dialog[open]')||APP.formOpen();
-function login(silent){const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem('calendario_hash','');localStorage.setItem('calendario_torna','spese.html')}catch(e){}
- const q=new URLSearchParams({client_id:id,redirect_uri:redir(),response_type:'token',scope:G_SCOPE,state:st,include_granted_scopes:'true'});if(silent)q.set('prompt','none');const m=get('mail');if(m)q.set('login_hint',m);location.assign(G_AUTH+'?'+q)}
+const DENTRO=window.DENTRO=(()=>{try{return parent!==window&&typeof parent.daSpese==='function'||parent!==window&&parent.location.origin===location.origin}catch(e){return false}})();
+window.sincro=()=>sched(300);
+const vaiA=u=>(DENTRO?parent:window).location.assign(u);
+window.occupatoQui=()=>formOpen()||(/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'')&&!!document.activeElement.value);
+const altroOcc=()=>{try{return DENTRO&&!!parent.occupatoQui()}catch(e){return false}};
+function login(silent){if(silent&&(altroOcc()||DENTRO&&!parent.document.body.classList.contains('inspese')))return sched(5000);const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem('calendario_hash','');localStorage.setItem('calendario_torna','spese.html')}catch(e){}
+ const q=new URLSearchParams({client_id:id,redirect_uri:redir(),response_type:'token',scope:G_SCOPE,state:st,include_granted_scopes:'true'});if(silent)q.set('prompt','none');const m=get('mail');if(m)q.set('login_hint',m);vaiA(G_AUTH+'?'+q)}
 (()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.has('state'))return;const ok=h.get('state')===get('state');put('state',null);let hs='';try{hs=sessionStorage.getItem(K+'_hash')||''}catch(e){}history.replaceState(null,'',location.pathname+location.search+hs);
  if(!ok){gErr='Accesso non valido: riprova';return}
  if(h.get('access_token')){if(!(h.get('scope')||G_SCOPE).split(' ').includes(G_SCOPE)){gErr="Autorizza l'accesso ai file dell'app";return}put('tok',JSON.stringify({t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000}));put('linked','1');put('need',null)}
@@ -151,7 +156,7 @@ function paint(){if(!$('gst'))return;const n=Object.keys(dirty).length+pend.size
  else if(!navigator.onLine)t='Senza connessione'+(n?` · ${n} da inviare`:'');else if(n)t=n+' modifiche da inviare…',b='Invia ora';else t=lastOk?'✓ Su Drive alle '+new Date(lastOk).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'Collegamento…',b='Aggiorna';
  $('gst').textContent=t;$('gbtn').textContent=b;$('gbtn').hidden=!b;$('ginfo').textContent=(l&&get('mail')?'Collegato come '+get('mail')+'. ':'')+t;$('gset').hidden=!!l&&!!clientId()||!!LINKID;$('glog').hidden=!LINKID||!!l;$('glink').hidden=!!LINKID;$('gerr2').textContent=gErr;$('gout').hidden=!l;$('guri').value=redir()}
 document.addEventListener('DOMContentLoaded',()=>{
- $('gbtn').onclick=()=>clientId()&&get('linked')?sync(true):clientId()?login(false):location.assign('calendario.html');$('gopt').onclick=setup;$('gclose').onclick=()=>{$('gdlg').close();sched(200)};
+ $('gbtn').onclick=()=>clientId()&&get('linked')?sync(true):clientId()?login(false):vaiA('calendario.html');$('gopt').onclick=setup;$('gclose').onclick=()=>{$('gdlg').close();sched(200)};
  $('gcopy').onclick=async()=>{try{await navigator.clipboard.writeText(redir());$('gcopy').textContent='Copiato ✓'}catch(e){$('guri').select()}};
  $('gsave').onclick=()=>{const v=$('gcid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v))return $('gerr').textContent="L'ID client deve finire con .apps.googleusercontent.com";put('cid',v);login(false)};
  $('gout').onclick=()=>{const n=Object.keys(dirty).length+pend.size;if(!confirm((n?`Ci sono ${n} modifiche non ancora inviate. `:'')+'Scollegare Google Drive da questo dispositivo? I dati restano sia su Drive sia qui.'))return;for(const k of['tok','linked','mail','md5','ok','need'])put(k,null);lastOk=0;gErr='';paint()};
@@ -649,7 +654,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-
  else if(d.mon){mon=mshift(mon,+d.mon);home()}
  else if(d.cat){q={t:'',c:d.cat,y:mon.slice(0,4),f:'',o:'',n:60};go('cerca')}
  else if(d.e)edE(d.e);else if(d.s)edS(d.s);else if(d.paid)paid(d.paid)});
-document.addEventListener('click',e=>{if(!e.target.closest('[data-out]')||cur!=='form'||!F)return;grab();if(sig()!==F.s0&&!confirm('Questa scheda non è ancora salvata. Vuoi uscire senza salvare?'))e.preventDefault();else zdrop()});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-out]');if(!a)return;
+ if(cur==='form'&&F){grab();if(sig()!==F.s0&&!confirm('Questa scheda non è ancora salvata. Vuoi uscire senza salvare?'))return e.preventDefault();zdrop();F=null}
+ if(window.DENTRO){e.preventDefault();shut();mon=today().slice(0,7);R=R0();go('home');parent.daSpese(a.hash==='#regali'?'reg':'cal')}});
+window.alRitorno=()=>{if(cur==='home')scrollTo(0,0);window.sincro()};
 function refresh(){if(cur==='home')home();else if(cur==='scad')scad();else if(cur==='cerca')ql();else if(cur==='rep')ro();else if(cur==='form'&&F&&!F.c&&!F.a&&!V.contains(document.activeElement))form();
  else if(cur==='gest'&&!refresh.g){refresh.g=1;if(!V.contains(document.activeElement)){G=null;gest()}}}
 

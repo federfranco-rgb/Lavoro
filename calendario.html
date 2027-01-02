@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario</title>
-<meta name="app-versione" content="2027-01-02b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2027-01-02c"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -187,6 +187,7 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .year .cell .rg{font-size:9px}
 .row .rgl{font-size:12.5px;margin-top:3px}
 .ris .ri .tp{font-size:11px;color:var(--muted);font-weight:400}
+#fspese{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0a6069;z-index:70;display:none}body.inspese #fspese{display:block}html.inspese,body.inspese{overflow:hidden}
 #home{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;height:50px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:var(--paper);font-size:17px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .wrap{padding-bottom:96px!important}
 .toast{bottom:84px!important}
@@ -291,14 +292,17 @@ window.Ponte={blob};
 // ---- accesso Google ----
 const tok=()=>{const t=jp(get('tok'),null);return t&&t.exp>Date.now()+60000?t.t:null};
 const formOpen=()=>!!document.querySelector('dialog[open]')||APP.formOpen();
-function login(silent){const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('torna',null);put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem(K+'_hash',location.hash)}catch(e){}
+window.occupatoQui=()=>formOpen()||(/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'')&&!!document.activeElement.value);
+// Spese vive in una cornice: niente accesso automatico se li' si sta scrivendo
+const altroOcc=()=>{try{return !!document.getElementById('fspese')?.contentWindow?.occupatoQui?.()}catch(e){return false}};
+function login(silent){if(silent&&altroOcc())return sched(3000);const id=clientId();if(!id)return setup();const st=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');put('torna',document.body?.classList.contains('inspese')?'spese.html':null);put('state',st);put('try',String(Date.now()));try{sessionStorage.setItem(K+'_hash',location.hash)}catch(e){}
  const q=new URLSearchParams({client_id:id,redirect_uri:redir(),response_type:'token',scope:G_SCOPE,state:st,include_granted_scopes:'true'});if(silent)q.set('prompt','none');const m=get('mail');if(m)q.set('login_hint',m);location.assign(G_AUTH+'?'+q)}
 (()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.has('state'))return;const ok=h.get('state')===get('state');put('state',null);let hs='';try{hs=sessionStorage.getItem(K+'_hash')||''}catch(e){}history.replaceState(null,'',location.pathname+location.search+hs);
  if(!ok){gErr='Accesso non valido: riprova';return}
  if(h.get('access_token')){if(!(h.get('scope')||G_SCOPE).split(' ').includes(G_SCOPE)){gErr="Autorizza l'accesso ai file dell'app";return}put('tok',JSON.stringify({t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000}));put('linked','1');put('need',null)}
  else{put('need','1');gErr=h.get('error')==='access_denied'?'Accesso annullato':'Accesso Google scaduto'}})();
 // se l'accesso era partito da Spese, si torna la'
-if(!get('state')&&get('torna')==='spese.html'&&Date.now()-(+get('try')||0)<600000){put('torna',null);location.replace('spese.html')}
+if(!get('state')&&get('torna')==='spese.html'&&Date.now()-(+get('try')||0)<600000){put('torna',null);window.APRI_SPESE=1}
 class Auth extends Error{}
 async function api(path,o={}){const t=tok();if(!t)throw new Auth('Accesso Google scaduto');const r=await fetch(G_API+path,{...o,cache:'no-store',headers:{...(o.headers||{}),Authorization:'Bearer '+t}});
  if(r.status===401){put('tok',null);throw new Auth('Accesso Google scaduto')}if(!r.ok){const e=new Error('Drive '+r.status);e.code=r.status;e.body=(await r.text().catch(()=>'')).slice(0,500);throw e}return r}
@@ -385,7 +389,7 @@ navigator.storage?.persist?.().catch(()=>{});
   <button type="button" data-tab="reg">🎁 Regali</button>
   <a class="aspese" href="spese.html">💶 Spese</a>
 </div>
-<header><h1>Calendario</h1></header>
+<header><h1 id="titolo">Calendario</h1></header>
 <div id="tab-cal">
 
 <form class="controls" id="f">
@@ -1326,6 +1330,7 @@ $("aggiorna").onclick=()=>{
 setTimeout(controllaVersione,4000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(controllaVersione,1500); });
 function mostraTab(t){
+  $("titolo").textContent=t==="reg"?"Regali":"Calendario";
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   $("tab-cal").hidden=t!=="cal"; $("tab-reg").hidden=t!=="reg";
   if(t==="reg") renderRegali(); else if(location.hash==="#regali") history.replaceState(null,"",location.pathname);
@@ -1334,6 +1339,16 @@ function mostraTab(t){
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>mostraTab(b.dataset.tab));
 renderRegali();
 if(location.hash==="#regali") setTimeout(()=>mostraTab("reg"),0); // arrivo da Spese
+// Spese si apre qui dentro, senza cambiare pagina: cosi' l'iPhone non mostra la riga con la X
+function apriSpese(){
+  let f=$("fspese");
+  if(!f){ f=document.createElement("iframe"); f.id="fspese"; f.title="Spese"; f.src="spese.html?v=2027-01-02b"; document.body.appendChild(f); }
+  else try{ f.contentWindow.alRitorno(); }catch(e){}
+  document.documentElement.classList.add("inspese"); document.body.classList.add("inspese");
+}
+window.daSpese=t=>{ document.documentElement.classList.remove("inspese"); document.body.classList.remove("inspese"); mostraTab(t); };
+document.querySelector("#tabs .aspese").onclick=e=>{ e.preventDefault(); apriSpese(); };
+if(window.APRI_SPESE) setTimeout(apriSpese,0);
 
 /* ---------- Ricerca (note e regali) nel mese/anno scelto ---------- */
 const normTesto=t=>String(t??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");

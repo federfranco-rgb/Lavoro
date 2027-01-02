@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spese</title>
-<meta name="app-versione" content="2026-12-31b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Spese"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2027-01-02a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Spese"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -173,6 +173,7 @@ navigator.storage?.persist?.().catch(()=>{});
 <div id="nuovaver" hidden><span>È disponibile una versione aggiornata</span><button type="button" id="aggiorna">Aggiorna</button></div>
 <style>
 #sync{display:none}.tabs{margin-top:10px}.bk{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;text-decoration:none;font-size:21px;flex:none}main{padding-bottom:110px!important}.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+.apps{background:var(--pet);padding:10px 0 2px}.apps .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.apps a{display:flex;align-items:center;justify-content:center;height:44px;border-radius:12px;background:#fff;color:#10292c;font-weight:600;font-size:clamp(12.5px,3.7vw,16px);text-decoration:none;white-space:nowrap}.apps a.on{background:#1f1d1a;color:#fff}
 #home{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:7;height:50px;padding:0 20px;border-radius:999px;border:0;background:light-dark(#1f1d1a,#e8f3f3);color:light-dark(#fff,#0b1a1c);font-size:17px;font-weight:600;box-shadow:0 6px 18px #0004}
 #nuovaver{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#3f7a32;color:#fff;padding:10px 12px 10px 16px;border-radius:14px}#nuovaver[hidden]{display:none}#nuovaver button{height:40px;padding:0 14px;border-radius:10px;background:#fff;color:#1f1d1a;border:0;font-weight:700}
 </style>
@@ -187,8 +188,9 @@ navigator.storage?.persist?.().catch(()=>{});
 .tab{min-height:44px;border:1.5px solid #ffffff80;background:none;color:#fff;border-radius:12px;font-weight:600;font-size:13px;padding:4px 2px}
 .tab.on{background:#fff;color:#0a6069;font-weight:800}.add.on{outline:3px solid #fff;outline-offset:-6px}
 </style>
+<nav class="apps" aria-label="Passa a"><div class="wrap"><a href="calendario.html" data-out>📅 Calendario</a><a href="calendario.html#regali" data-out>🎁 Regali</a><a class="on" aria-current="page">💶 Spese</a></div></nav>
 <header class="top"><div class="wrap">
-  <div class="bar"><a class="bk" href="calendario.html" aria-label="Torna al Calendario">📅</a><h1>Spese</h1><button class="add" data-go="form" aria-label="Inserisci spesa">+ Inserisci</button></div>
+  <div class="bar"><h1>Spese</h1><button class="add" data-go="form" aria-label="Inserisci spesa">+ Inserisci</button></div>
   <p id="sync" role="status">Caricamento dati…</p>
   <nav class="tabs" aria-label="Sezioni"><button class="tab" data-go="scad">Scadenze</button><button class="tab" data-go="cerca">Cerca</button><button class="tab" data-go="rep">Report</button><button class="tab" data-go="gest">Gestione</button></nav>
 </div></header>
@@ -647,6 +649,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-
  else if(d.mon){mon=mshift(mon,+d.mon);home()}
  else if(d.cat){q={t:'',c:d.cat,y:mon.slice(0,4),f:'',o:'',n:60};go('cerca')}
  else if(d.e)edE(d.e);else if(d.s)edS(d.s);else if(d.paid)paid(d.paid)});
+document.addEventListener('click',e=>{if(!e.target.closest('[data-out]')||cur!=='form'||!F)return;grab();if(sig()!==F.s0&&!confirm('Questa scheda non è ancora salvata. Vuoi uscire senza salvare?'))e.preventDefault();else zdrop()});
 function refresh(){if(cur==='home')home();else if(cur==='scad')scad();else if(cur==='cerca')ql();else if(cur==='rep')ro();else if(cur==='form'&&F&&!F.c&&!F.a&&!V.contains(document.activeElement))form();
  else if(cur==='gest'&&!refresh.g){refresh.g=1;if(!V.contains(document.activeElement)){G=null;gest()}}}
 

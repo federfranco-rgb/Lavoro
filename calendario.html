@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario</title>
-<meta name="app-versione" content="2026-12-31b"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
+<meta name="app-versione" content="2027-01-02a"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-title" content="Calendario"><link rel="icon" type="image/png" sizes="512x512" href="icona-calendario.png"><link rel="apple-touch-icon" href="icona-calendario.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -1329,11 +1329,12 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeo
 function mostraTab(t){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   $("tab-cal").hidden=t!=="cal"; $("tab-reg").hidden=t!=="reg";
-  if(t==="reg") renderRegali();
+  if(t==="reg") renderRegali(); else if(location.hash==="#regali") history.replaceState(null,"",location.pathname);
   window.scrollTo(0,0);
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>mostraTab(b.dataset.tab));
 renderRegali();
+if(location.hash==="#regali") setTimeout(()=>mostraTab("reg"),0); // arrivo da Spese
 
 /* ---------- Ricerca (note e regali) nel mese/anno scelto ---------- */
 const normTesto=t=>String(t??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
